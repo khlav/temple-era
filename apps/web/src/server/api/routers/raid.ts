@@ -370,7 +370,7 @@ export const raid = createTRPCRouter({
               createdById: ctx.session.user.id,
             })),
           )
-          .onConflictDoNothing();
+          .onConflictDoNothing({ target: [raidBenchMap.raidId, raidBenchMap.characterId] });
       }
 
       if (newCharacterIds.length > 0) {

@@ -261,14 +261,20 @@ export async function POST(request: Request) {
       if (!inserted) throw new Error(`Raid insert for report ${reportId} returned no row`);
 
       // 8. Link the log to the new raid, and to the Discord message that created it
-      await tx
+      const linked = await tx
         .update(raidLogs)
         .set({
           raidId: inserted.raidId,
           createdById: user.id,
           ...(discordMessageId && { discordMessageId }),
         })
-        .where(eq(raidLogs.raidLogId, reportId));
+        .where(eq(raidLogs.raidLogId, reportId))
+        .returning({ raidLogId: raidLogs.raidLogId });
+      // The import above wrote this row, but if it is gone now, committing would leave exactly
+      // the log-less raid this transaction exists to prevent: roll back instead.
+      if (linked.length === 0) {
+        throw new Error(`Raid log ${reportId} vanished before it could be linked`);
+      }
       return { kind: "created" as const, raid: inserted };
     });
 
