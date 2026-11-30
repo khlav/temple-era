@@ -357,15 +357,20 @@ export const raid = createTRPCRouter({
       // Filter to only NEW characters (additive only)
       const newCharacterIds = input.characterIds.filter((id) => !existingIds.has(id));
 
-      // Insert only new bench entries
+      // Insert only new bench entries. Another bench message can add the same character between
+      // the read above and this insert; skipping that row keeps the rest of this message's names
+      // instead of failing the whole insert on the (raid_id, character_id) key.
       if (newCharacterIds.length > 0) {
-        await ctx.db.insert(raidBenchMap).values(
-          newCharacterIds.map((characterId) => ({
-            raidId: input.raidId,
-            characterId,
-            createdById: ctx.session.user.id,
-          })),
-        );
+        await ctx.db
+          .insert(raidBenchMap)
+          .values(
+            newCharacterIds.map((characterId) => ({
+              raidId: input.raidId,
+              characterId,
+              createdById: ctx.session.user.id,
+            })),
+          )
+          .onConflictDoNothing();
       }
 
       if (newCharacterIds.length > 0) {

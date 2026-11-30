@@ -6,7 +6,10 @@ import {
 } from "@temple-era/contracts";
 import { logger } from "~/lib/logger";
 import { db } from "~/server/db";
-import { users, accounts, raidLogs, raidLogAttendeeMap } from "~/server/db/schema";
+import { users, accounts, raids, raidLogs, raidLogAttendeeMap } from "~/server/db/schema";
+import { runPostRaidCreationSignupLinking } from "~/server/services/raid-signup-link-matching";
+import { publishAchievementEvaluate } from "~/server/services/achievement-evaluate-publish";
+import { invalidateAttendanceByZoneCache } from "~/server/services/raid-attendance-by-zone";
 import { eq, and, sql } from "drizzle-orm";
 import { env } from "~/env.js";
 import { createDiscordRouteCaller } from "~/server/api/discord-trpc-caller";
@@ -124,62 +127,59 @@ export async function POST(request: Request) {
       );
     }
 
-    // 5. Check if raid log already exists
+    // The answer for a report that already belongs to a raid.
+    const respondWithExistingRaid = async (raidId: number) => {
+      // Use tRPC function to get full raid data
+      const raid = await caller.raid.getRaidById(raidId);
+
+      if (!raid || !raid.raidId) {
+        return await compressResponse(
+          {
+            success: false,
+            error: "Associated raid not found",
+          },
+          request,
+        );
+      }
+
+      const baseUrl = getBaseUrl(request);
+      const raidUrl = `${baseUrl}${raidPath(raid.raidId, raid.name)}`;
+
+      // Get participant count from raidLogAttendeeMap for this specific raid log
+      const participantCountResult = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(raidLogAttendeeMap)
+        .where(eq(raidLogAttendeeMap.raidLogId, reportId));
+
+      // `count(*)` comes back from postgres as a bigint, which the `pg` driver returns as a
+      // string at runtime — `sql<number>` is only a compile-time assertion, not a cast.
+      const participantCount = Number(participantCountResult[0]?.count ?? 0);
+      const killCount = raid.kills?.length || 0;
+
+      const payload: CreateRaidResult = {
+        success: true,
+        isNew: false,
+        raidId: raid.raidId,
+        raidName: raid.name,
+        zone: raid.zone,
+        date: raid.date,
+        participantCount,
+        killCount,
+        raidUrl,
+      };
+      return await compressResponse(payload, request);
+    };
+
+    // 5. Check if raid log already exists (fast path; step 7 re-checks under a lock)
     const existingRaidLog = await db
       .select({ raidLogId: raidLogs.raidLogId, raidId: raidLogs.raidId })
       .from(raidLogs)
       .where(eq(raidLogs.raidLogId, reportId))
       .limit(1);
 
-    if (existingRaidLog.length > 0) {
-      const raidLog = existingRaidLog[0];
-      if (!raidLog) {
-        return NextResponse.json({
-          success: false,
-          error: "Error checking existing raid log",
-        });
-      }
-      if (raidLog.raidId) {
-        // Use tRPC function to get full raid data
-        const raid = await caller.raid.getRaidById(raidLog.raidId);
-
-        if (!raid || !raid.raidId) {
-          return await compressResponse(
-            {
-              success: false,
-              error: "Associated raid not found",
-            },
-            request,
-          );
-        }
-
-        const baseUrl = getBaseUrl(request);
-        const raidUrl = `${baseUrl}${raidPath(raid.raidId, raid.name)}`;
-
-        // Get participant count from raidLogAttendeeMap for this specific raid log
-        const participantCountResult = await db
-          .select({ count: sql<number>`count(*)` })
-          .from(raidLogAttendeeMap)
-          .where(eq(raidLogAttendeeMap.raidLogId, reportId));
-
-        // `count(*)` comes back from postgres as a bigint, which the `pg` driver returns as a
-        // string at runtime — `sql<number>` is only a compile-time assertion, not a cast.
-        const participantCount = Number(participantCountResult[0]?.count ?? 0);
-        const killCount = raid.kills?.length || 0;
-
-        const payload: CreateRaidResult = {
-          success: true,
-          isNew: false,
-          raidId: raid.raidId,
-          raidName: raid.name,
-          zone: raid.zone,
-          date: raid.date,
-          participantCount,
-          killCount,
-          raidUrl,
-        };
-        return await compressResponse(payload, request);
-      }
+    const existingRaidId = existingRaidLog[0]?.raidId;
+    if (existingRaidId) {
+      return await respondWithExistingRaid(existingRaidId);
     }
 
     // 6. Import WCL log (fetches from WCL API, imports attendees)
@@ -232,41 +232,69 @@ export async function POST(request: Request) {
     const raidZone = raidLog.zone ?? "Unknown";
     const raidName = raidLog.name ?? `Raid ${reportId}`;
     const attendanceWeight = getDefaultAttendanceWeight(raidZone);
-    const result = await caller.raid.insertRaid({
-      name: raidName,
-      date: raidDate,
-      zone: raidZone,
-      attendanceWeight,
-      raidLogIds: [reportId],
-      bench: {},
-    });
+    // Two requests for one report (the same link posted twice, a bot retry while the first request
+    // is still running) both pass the check in step 5 during the WCL import. Unguarded, both
+    // inserted a raid and the second re-pointed the log, orphaning the first raid with no log. So
+    // the re-check, the insert and the link happen in one transaction under a lock on the report:
+    // whoever comes second sees the first one's raid and returns it. All on the transaction's own
+    // connection, so a waiter never needs a second pooled connection to make progress.
+    const claim = await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`create-raid:${reportId}`}))`);
+      const [current] = await tx
+        .select({ raidId: raidLogs.raidId })
+        .from(raidLogs)
+        .where(eq(raidLogs.raidLogId, reportId))
+        .limit(1);
+      if (current?.raidId) return { kind: "existing" as const, raidId: current.raidId };
 
-    // 8. If raid log already existed, ensure it's properly associated with the new raid
-    if (existingRaidLog.length > 0 && result.raid?.raidId) {
-      await db
+      const [inserted] = await tx
+        .insert(raids)
+        .values({
+          name: raidName,
+          date: raidDate,
+          zone: raidZone,
+          attendanceWeight,
+          createdById: user.id,
+          updatedById: user.id,
+        })
+        .returning({ raidId: raids.raidId, name: raids.name });
+      if (!inserted) throw new Error(`Raid insert for report ${reportId} returned no row`);
+
+      // 8. Link the log to the new raid, and to the Discord message that created it
+      await tx
         .update(raidLogs)
         .set({
-          raidId: result.raid.raidId,
+          raidId: inserted.raidId,
+          createdById: user.id,
           ...(discordMessageId && { discordMessageId }),
         })
         .where(eq(raidLogs.raidLogId, reportId));
-    } else if (discordMessageId) {
-      // If raid log was newly created, update it with the discord message ID
-      await db.update(raidLogs).set({ discordMessageId }).where(eq(raidLogs.raidLogId, reportId));
+      return { kind: "created" as const, raid: inserted };
+    });
+
+    if (claim.kind === "existing") {
+      return await respondWithExistingRaid(claim.raidId);
     }
+
+    // What raid.insertRaid does once the raid and its log are linked. Signup linking is
+    // best-effort and never fails raid creation (see its own comment).
+    await runPostRaidCreationSignupLinking(claim.raid.raidId);
+    await publishAchievementEvaluate(claim.raid.raidId, "signup_link_resolved");
+    invalidateAttendanceByZoneCache({ attendee: true, bench: true });
+    const newRaid = claim.raid;
 
     // Get participant count from raidLog
     const participantCount = Object.keys(raidLog.participants || {}).length;
     const killCount = raidLog.kills?.length || 0;
 
     const baseUrl = getBaseUrl(request);
-    const raidUrl = `${baseUrl}${raidPath(result.raid?.raidId, result.raid?.name)}`;
+    const raidUrl = `${baseUrl}${raidPath(newRaid.raidId, newRaid.name)}`;
 
     const payload: CreateRaidResult = {
       success: true,
       isNew: true,
-      raidId: result.raid?.raidId,
-      raidName: result.raid?.name,
+      raidId: newRaid.raidId,
+      raidName: newRaid.name,
       zone: raidLog.zone ?? "Unknown",
       date: getEasternDate(raidLog.startTimeUTC),
       participantCount,
