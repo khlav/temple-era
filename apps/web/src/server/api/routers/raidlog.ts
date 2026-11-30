@@ -88,6 +88,34 @@ const queryGetRaidLogById = async (db: DB, input: string) => {
   return null;
 };
 
+/**
+ * Swaps a raid log's attendee rows for `attendeeIds` as one step. Create-raid, update-raid, the
+ * site's refresh, Templar's refresh-logs and the bot's pending retry can all import the same log at
+ * once. Unguarded, a refresh that failed between the delete and the insert left the log with no
+ * attendees, and two at once collided on the (raid_log_id, character_id) key, failing one with a
+ * 500. A plain transaction is not enough under READ COMMITTED: the second DELETE cannot see the
+ * first one's fresh rows, so its INSERT still collides. The advisory lock makes them take turns.
+ */
+export const replaceRaidLogAttendees = async (
+  db: DB,
+  raidLogId: string,
+  attendeeIds: number[],
+  createdById: string,
+) => {
+  await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`raid_log_attendees:${raidLogId}`}))`,
+    );
+    await tx.delete(raidLogAttendeeMap).where(eq(raidLogAttendeeMap.raidLogId, raidLogId));
+    // Drizzle throws on an empty values(), and a log with no boss pulls yet has no participants.
+    if (attendeeIds.length > 0) {
+      await tx
+        .insert(raidLogAttendeeMap)
+        .values(attendeeIds.map((characterId) => ({ raidLogId, characterId, createdById })));
+    }
+  });
+};
+
 const mutateInsertRaidLogWithAttendees = async (db: DB, session: Session, input: RaidLog) => {
   // Insert or update raid log with onConflictDoUpdate
   await db
@@ -160,20 +188,7 @@ const mutateInsertRaidLogWithAttendees = async (db: DB, session: Session, input:
       });
   }
 
-  // Clear existing attendee mappings for this raid log to handle roster changes
-  await db.delete(raidLogAttendeeMap).where(eq(raidLogAttendeeMap.raidLogId, input.raidLogId));
-
-  // Insert fresh attendee mappings. Drizzle throws on an empty values(), and a log with no boss
-  // pulls yet has no participants.
-  if (attendeeIds.length > 0) {
-    await db.insert(raidLogAttendeeMap).values(
-      attendeeIds.map((characterId) => ({
-        raidLogId: input.raidLogId,
-        characterId,
-        createdById: session.user.id,
-      })),
-    );
-  }
+  await replaceRaidLogAttendees(db, input.raidLogId, attendeeIds, session.user.id);
 
   // A world-buff "marked inactive" flag clears itself once the family raids again.
   await reactivateFamiliesAfterRaid({

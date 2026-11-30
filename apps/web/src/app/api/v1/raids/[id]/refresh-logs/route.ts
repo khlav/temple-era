@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { logger } from "~/lib/logger";
 import { validateApiToken } from "~/server/api/v1-auth";
 import { db } from "~/server/db";
-import { raids, raidLogs, characters, raidLogAttendeeMap } from "~/server/db/schema";
+import { raids, raidLogs, characters } from "~/server/db/schema";
 import { eq, sql } from "drizzle-orm";
+import { replaceRaidLogAttendees } from "~/server/api/routers/raidlog";
 import { RaidReportQuery } from "~/server/api/wcl-queries";
 import {
   GetWCLGraphQLQuery,
@@ -118,18 +119,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           });
       }
 
-      await db.delete(raidLogAttendeeMap).where(eq(raidLogAttendeeMap.raidLogId, raidLogId));
-
-      const participantValues = Object.values(wclLog.participants);
-      if (participantValues.length > 0) {
-        await db.insert(raidLogAttendeeMap).values(
-          participantValues.map((participant) => ({
-            raidLogId,
-            characterId: participant.characterId,
-            createdById: user.id,
-          })),
-        );
-      }
+      await replaceRaidLogAttendees(
+        db,
+        raidLogId,
+        Object.values(wclLog.participants).map((participant) => participant.characterId),
+        user.id,
+      );
 
       refreshed.push(raidLogId);
     }
