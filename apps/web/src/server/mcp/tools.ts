@@ -3,7 +3,13 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { SCOPE, SCOPE_RESOURCES, can, type Scope } from "~/lib/scopes";
 import type { OfferedLevels, ResourceLevel } from "~/lib/mcp-scopes";
 import type { createCaller } from "~/server/api/root";
-import { QUERY_SQL_DESCRIPTION, canQuerySql, runReadOnlySql } from "~/server/mcp/sql-tool";
+import {
+  QUERY_SQL_DESCRIPTION,
+  SQL_TOOL_SCOPE,
+  canQuerySql,
+  runReadOnlySql,
+  sqlToolConfigured,
+} from "~/server/mcp/sql-tool";
 
 /*
  * The MCP server's tools (TEMPLE-173). Each one is a thin wrapper over an existing tRPC procedure,
@@ -221,8 +227,10 @@ export const MCP_INSTRUCTIONS = [
  */
 export const MCP_OFFERED_LEVELS: OfferedLevels = Object.fromEntries(
   SCOPE_RESOURCES.map((r) => {
-    // Tool gates compared exactly: this asks which gates exist, not what anyone holds.
-    const used = (gate: Scope | undefined) => MCP_TOOLS.some((t) => t.scope === gate);
+    // Tool gates compared exactly: this asks which gates exist, not what anyone holds. query_sql
+    // is not in MCP_TOOLS, so its gate counts when this environment has it set up.
+    const used = (gate: Scope | undefined) =>
+      MCP_TOOLS.some((t) => t.scope === gate) || (gate === SQL_TOOL_SCOPE && sqlToolConfigured());
     const level: ResourceLevel = r.edit && used(r.edit) ? "edit" : used(r.read) ? "read" : "none";
     return [r.key, level];
   }),

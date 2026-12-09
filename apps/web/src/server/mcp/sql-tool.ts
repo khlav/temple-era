@@ -14,18 +14,22 @@ import { SCOPE, can, type Scope } from "~/lib/scopes";
  */
 
 /**
- * reports_readonly can read every raid plan, private ones too, and every achievement, hidden ones
- * too. On the site those need raidplan:read and achievement:read, so the tool needs both.
+ * Its own scope, not derived from others: ad hoc SQL can join and export whole tables at once, and
+ * it reaches whatever reports_readonly is granted (today private raid plans and hidden achievements
+ * among them), so who gets it is its own decision. No role holds it by default.
  */
-export const SQL_TOOL_SCOPES: readonly Scope[] = [SCOPE.RAIDPLAN_READ, SCOPE.ACHIEVEMENT_READ];
+export const SQL_TOOL_SCOPE: Scope = SCOPE.SQL_READ;
 
 export const SQL_ROW_LIMIT = 200;
 const SQL_TIMEOUT = "10s";
 const MAX_QUERY_CHARS = 10_000;
 
-/** Whether this connection is offered query_sql: it is configured, and holds every scope above. */
+/** Whether query_sql is set up in this environment (DATABASE_REPORTS_URL). */
+export const sqlToolConfigured = () => !!env.DATABASE_REPORTS_URL;
+
+/** Whether this connection is offered query_sql: it is configured, and holds sql:read. */
 export function canQuerySql(scopes: readonly Scope[]): boolean {
-  return !!env.DATABASE_REPORTS_URL && SQL_TOOL_SCOPES.every((s) => can(scopes, s));
+  return sqlToolConfigured() && can(scopes, SQL_TOOL_SCOPE);
 }
 
 let client: postgres.Sql | undefined;

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -134,8 +134,15 @@ describe("SCOPES matches the enum the migrations build", () => {
     for (const [, from, to] of readEdit.matchAll(/\['([^']+)', '([^']+)'\]/g)) {
       members = members.map((m) => (m === from ? to! : m));
     }
-    for (const [, added] of readEdit.matchAll(/ADD VALUE IF NOT EXISTS '([^']+)'/g)) {
-      members.push(added!);
+    // Appends: 0008's, then every later migration's, in journal (file name) order.
+    const later = readdirSync(drizzle)
+      .filter((f) => /^\d{4}_.*\.sql$/.test(f) && f >= "0008")
+      .sort();
+    for (const file of later) {
+      const text = readFileSync(join(drizzle, file), "utf8");
+      for (const [, added] of text.matchAll(/ADD VALUE IF NOT EXISTS '([^']+)'/g)) {
+        members.push(added!);
+      }
     }
 
     expect(members).toEqual([...SCOPES]);

@@ -221,7 +221,7 @@ See `src/` for the directory layout — organized by feature under `components/`
   all check these strings.
   - Each resource has `<resource>:read` and `<resource>:edit`, and **edit includes read**:
     `raidlog`, `raidplan`, `character`, `worldbuff`, `achievement`, `userpermissions`.
-    `softres:read` has no edit level.
+    `softres:read` and `sql:read` (MCP's `query_sql`) have no edit level.
   - `templar:access` and `api-token:access` are on/off capability gates.
   - `public:read` is everything public. Every user holds it by default (`DEFAULT_MEMBER_SCOPES`),
     and logged-out visitors are treated as holding it. It is never assigned to a role.
@@ -613,9 +613,11 @@ on top of the NextAuth Discord login. Nothing about the site's own login changes
   `reports_readonly` only. So **the database decides what it can see**: the same explicit allow-list
   as Templar's SQL (see "Read-only SQL access"); anything else answers "permission denied". On top:
   a READ ONLY transaction locked by an initial SELECT, one statement per call, 10s timeout (also set
-  on the role), 200 rows via a cursor. That allow-list includes private raid plans and hidden
-  achievements, so the tool needs **both** `raidplan:read` and `achievement:read`
-  (`SQL_TOOL_SCOPES`), and it is offered only when `DATABASE_REPORTS_URL` is set. Setting it up per
+  on the role), 200 rows via a cursor. It is gated on its own scope, **`sql:read`** (`drizzle/0013`,
+  no role holds it by default), not on the scopes of the data it reaches: ad hoc SQL can join and
+  export whole tables, and the allow-list (today including private raid plans and hidden
+  achievements) can grow. The consent page offers SQL only where `DATABASE_REPORTS_URL` is set,
+  and the tool is listed only then. Setting it up per
   environment: give `mcp_reports` a password out-of-band (as for `templar`), then put its connection
   string in Doppler as `DATABASE_REPORTS_URL`. **A table granted to `reports_readonly` becomes
   queryable here too.**
