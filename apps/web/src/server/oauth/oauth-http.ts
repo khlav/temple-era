@@ -51,7 +51,6 @@ export function protectedResourceMetadata(request: Request) {
     scopes_supported: MCP_SCOPES_SUPPORTED,
     bearer_methods_supported: ["header"],
     resource_name: MCP_DISPLAY_NAME,
-    resource_documentation: `${origin}/profile`,
   };
 }
 
