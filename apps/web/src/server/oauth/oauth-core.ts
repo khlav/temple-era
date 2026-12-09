@@ -162,6 +162,14 @@ export function validateRegistration(
  * The origin the client reached us on. Issuer, endpoints and resource are all built from it, so a
  * preview deployment advertises itself consistently. Vercel's edge sets the forwarded headers.
  */
+/**
+ * A `resource` parameter (RFC 8707) in the one form it is stored and compared in: without trailing
+ * slashes, so `…/mcp` and `…/mcp/` name the same resource at /authorize and /token alike.
+ */
+export function canonicalResource(resource: string | null | undefined): string | null {
+  return resource ? resource.replace(/\/+$/, "") : null;
+}
+
 export function publicOrigin(request: Request): string {
   const forwardedHost = request.headers.get("x-forwarded-host");
   const forwardedProto = request.headers.get("x-forwarded-proto");

@@ -22,6 +22,7 @@ import {
   ACCESS_TOKEN_TTL_SECONDS,
   AUTHORIZATION_CODE_TTL_SECONDS,
   REFRESH_TOKEN_TTL_SECONDS,
+  canonicalResource,
   hashSecret,
   newSecret,
   verifyPkceS256,
@@ -124,10 +125,16 @@ export async function approveAuthorization(input: {
   return code;
 }
 
-async function issueTokens(connectionId: string, scopes: readonly Scope[]): Promise<TokenResponse> {
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function issueTokens(
+  connectionId: string,
+  scopes: readonly Scope[],
+  tx: Tx | typeof db = db,
+): Promise<TokenResponse> {
   const access = newSecret("access");
   const refresh = newSecret("refresh");
-  await db.insert(oauthTokens).values({
+  await tx.insert(oauthTokens).values({
     connectionId,
     accessTokenHash: hashSecret(access),
     refreshTokenHash: hashSecret(refresh),
@@ -185,19 +192,42 @@ export async function exchangeAuthorizationCode(input: {
   resource: string | null;
 }): Promise<TokenResponse | TokenError> {
   const codeHash = hashSecret(input.code);
-  const [spent] = await db
-    .update(oauthAuthorizationCodes)
-    .set({ consumedAt: new Date() })
-    .where(
-      and(
-        eq(oauthAuthorizationCodes.codeHash, codeHash),
-        isNull(oauthAuthorizationCodes.consumedAt),
-        gt(oauthAuthorizationCodes.expiresAt, new Date()),
-      ),
-    )
-    .returning();
+  // Spending the code and issuing its tokens commit together: if issuing fails the code is still
+  // unspent, rather than burnt with nothing to show for it. A rejected exchange (wrong verifier,
+  // redirect_uri, ...) returns normally, so the code stays spent.
+  const outcome = await db.transaction(async (tx) => {
+    const [spent] = await tx
+      .update(oauthAuthorizationCodes)
+      .set({ consumedAt: new Date() })
+      .where(
+        and(
+          eq(oauthAuthorizationCodes.codeHash, codeHash),
+          isNull(oauthAuthorizationCodes.consumedAt),
+          gt(oauthAuthorizationCodes.expiresAt, new Date()),
+        ),
+      )
+      .returning();
+    if (!spent) return null;
 
-  if (!spent) {
+    const fail = (error_description: string): TokenError => ({
+      error: "invalid_grant",
+      error_description,
+    });
+    if (spent.redirectUri !== input.redirectUri) return fail("redirect_uri does not match");
+    if (!verifyPkceS256(input.codeVerifier, spent.codeChallenge)) {
+      return fail("code_verifier does not match");
+    }
+    const stored = canonicalResource(spent.resource);
+    const presented = canonicalResource(input.resource);
+    if (stored && presented && stored !== presented) {
+      return fail("resource does not match");
+    }
+    const connection = await usableConnection(spent.connectionId, input.clientId);
+    if (!connection) return fail("authorization is no longer valid");
+    return issueTokens(connection.id, connection.scopes, tx);
+  });
+
+  if (!outcome) {
     // A code presented twice was probably intercepted: per OAuth 2.1 §4.1.3, revoke what it issued.
     const [reused] = await db
       .select({
@@ -214,41 +244,40 @@ export async function exchangeAuthorizationCode(input: {
       error_description: "authorization code is invalid or expired",
     };
   }
-
-  if (spent.redirectUri !== input.redirectUri) {
-    return { error: "invalid_grant", error_description: "redirect_uri does not match" };
-  }
-  if (!verifyPkceS256(input.codeVerifier, spent.codeChallenge)) {
-    return { error: "invalid_grant", error_description: "code_verifier does not match" };
-  }
-  if (spent.resource && input.resource && spent.resource !== input.resource) {
-    return { error: "invalid_grant", error_description: "resource does not match" };
-  }
-  const connection = await usableConnection(spent.connectionId, input.clientId);
-  if (!connection) {
-    return { error: "invalid_grant", error_description: "authorization is no longer valid" };
-  }
-  return issueTokens(connection.id, connection.scopes);
+  return outcome;
 }
 
 export async function refreshAccessToken(input: {
   refreshToken: string;
   clientId: string;
 }): Promise<TokenResponse | TokenError> {
-  // Rotation: the presented refresh token is retired in the same statement that accepts it.
+  // Rotation: the presented refresh token is retired in the same statement that accepts it, and
+  // in the same transaction that issues its replacement. If issuing fails, the old token is still
+  // live, so the client's retry is a normal refresh and not mistaken for reuse.
   const refreshHash = hashSecret(input.refreshToken);
-  const [spent] = await db
-    .update(oauthTokens)
-    .set({ revokedAt: new Date() })
-    .where(
-      and(
-        eq(oauthTokens.refreshTokenHash, refreshHash),
-        isNull(oauthTokens.revokedAt),
-        gt(oauthTokens.refreshExpiresAt, new Date()),
-      ),
-    )
-    .returning({ connectionId: oauthTokens.connectionId });
-  if (!spent) {
+  const outcome = await db.transaction(async (tx) => {
+    const [spent] = await tx
+      .update(oauthTokens)
+      .set({ revokedAt: new Date() })
+      .where(
+        and(
+          eq(oauthTokens.refreshTokenHash, refreshHash),
+          isNull(oauthTokens.revokedAt),
+          gt(oauthTokens.refreshExpiresAt, new Date()),
+        ),
+      )
+      .returning({ connectionId: oauthTokens.connectionId });
+    if (!spent) return null;
+    const connection = await usableConnection(spent.connectionId, input.clientId);
+    if (!connection) {
+      return {
+        error: "invalid_grant",
+        error_description: "authorization is no longer valid",
+      } satisfies TokenError;
+    }
+    return issueTokens(connection.id, connection.scopes, tx);
+  });
+  if (!outcome) {
     // A retired refresh token presented again means one copy of it is in the wrong hands, and we
     // cannot tell which: end the connection (OAuth 2.1 §4.3.1), so the user reconnects.
     const [retired] = await db
@@ -259,12 +288,7 @@ export async function refreshAccessToken(input: {
     if (retired?.revokedAt) await revokeReplayedConnection(retired.connectionId, "refresh token");
     return { error: "invalid_grant", error_description: "refresh token is invalid or expired" };
   }
-
-  const connection = await usableConnection(spent.connectionId, input.clientId);
-  if (!connection) {
-    return { error: "invalid_grant", error_description: "authorization is no longer valid" };
-  }
-  return issueTokens(connection.id, connection.scopes);
+  return outcome;
 }
 
 export type VerifiedAccessToken = {

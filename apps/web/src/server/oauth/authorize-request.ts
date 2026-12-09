@@ -1,6 +1,11 @@
 import type { Scope } from "~/lib/scopes";
 import { parseScopeParam } from "~/lib/mcp-scopes";
-import { MCP_PATH, isValidCodeChallenge, redirectUriMatches } from "~/server/oauth/oauth-core";
+import {
+  MCP_PATH,
+  canonicalResource,
+  isValidCodeChallenge,
+  redirectUriMatches,
+} from "~/server/oauth/oauth-core";
 import { resolveClient } from "~/server/oauth/oauth-service";
 
 /*
@@ -74,8 +79,8 @@ export async function validateAuthorizeRequest(
   if (params.code_challenge_method !== "S256" || !isValidCodeChallenge(params.code_challenge)) {
     return fail("invalid_request", "PKCE with code_challenge_method S256 is required");
   }
-  const resource = params.resource ?? null;
-  if (resource && resource.replace(/\/+$/, "") !== `${origin}${MCP_PATH}`) {
+  const resource = canonicalResource(params.resource);
+  if (resource && resource !== `${origin}${MCP_PATH}`) {
     return fail("invalid_target", "unknown resource");
   }
 

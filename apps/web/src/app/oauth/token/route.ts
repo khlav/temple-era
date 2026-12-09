@@ -1,4 +1,4 @@
-import { MCP_PATH, publicOrigin } from "~/server/oauth/oauth-core";
+import { MCP_PATH, canonicalResource, publicOrigin } from "~/server/oauth/oauth-core";
 import { corsPreflight, oauthJson, readFormBody } from "~/server/oauth/oauth-http";
 import { exchangeAuthorizationCode, refreshAccessToken } from "~/server/oauth/oauth-service";
 
@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   if (!clientId)
     return oauthJson({ error: "invalid_client", error_description: "client_id is required" }, 401);
 
-  const resource = form.get("resource");
+  const resource = canonicalResource(form.get("resource"));
   if (resource && resource !== `${publicOrigin(request)}${MCP_PATH}`) {
     return oauthJson({ error: "invalid_target", error_description: "unknown resource" }, 400);
   }

@@ -604,8 +604,12 @@ on top of the NextAuth Discord login. Nothing about the site's own login changes
   token, means a secret leaked: the whole connection is revoked (`revokeReplayedConnection`).
 - **Audit log:** every tool call is a row in `oauth_tool_call` (tool, arguments capped at 4,000
   characters, ok/error, duration), written by `recordToolCall`. A failed audit write is logged and
-  never fails the call. Each insert prunes that connection's rows older than 90 days, so the table
-  stays small with no cron. Not granted to the `templar` SQL role.
+  never fails the call. `pruneToolCalls` deletes every connection's rows older than 90 days
+  (disconnected and idle apps included), at most once an hour per server instance, triggered by any
+  audited call or a profile-card view; no cron. Not granted to the `templar` SQL role.
+- **Token rotation is atomic:** spending a code or refresh token and issuing its replacement happen
+  in one transaction, so a failed insert leaves the old one usable instead of looking like reuse.
+  `resource` is compared via `canonicalResource` (trailing slashes stripped) everywhere.
 - Users list and disconnect their own connections, with each one's five latest calls, on the
   profile page (`profile.listMcpConnections` / `revokeMcpConnection`).
 - **`query_sql`** (`~/server/mcp/sql-tool.ts`) is the one tool that is not a tRPC procedure: ad hoc
