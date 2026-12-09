@@ -53,6 +53,16 @@ const aaSlotTarget = z.object({
   planCharacterId: z.string(),
 });
 
+/**
+ * An encounter's own group edits only show once it stops using the plan's default groups. Turning
+ * that off is what the planner does when someone edits an encounter's groups: the first time, it
+ * copies the defaults in as the starting point. An encounter already on its own groups is left as
+ * it is.
+ */
+async function switchToOwnGroups(caller: Caller, encounterId: string) {
+  await caller.raidPlan.updateEncounter({ encounterId, useDefaultGroups: false });
+}
+
 type RaidPlan = Awaited<ReturnType<Caller["raidPlan"]["getById"]>>;
 
 /**
@@ -289,7 +299,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
     name: "create_raid_plan",
     title: "Create raid plan",
     description:
-      "Create a raid plan for a scheduled Raid Helper event, the way the planner's import does: its signups are matched to characters and placed in their Raid Helper groups (the rest on the bench; absences left out). eventId comes from list_scheduled_raids, zoneId from list_raid_templates. Optionally copy groups and AA from an earlier plan. Creates a plan other raiders may see: confirm with the user first.",
+      "Create a raid plan for a scheduled Raid Helper event, the way the planner's import does: its signups are matched to characters and placed in their Raid Helper groups (the rest on the bench; absences left out). eventId comes from list_scheduled_raids, zoneId from list_raid_templates. With cloneFromPlanId, the new plan takes that plan's encounters, AA templates and settings, and its AA assignments are carried over for raiders who signed up again and are in a group in both plans (benched raiders' and everyone else's slots stay empty; aaSlotsCarriedForward says how many were filled). Creates a plan other raiders may see: confirm with the user first.",
     scope: SCOPE.RAIDPLAN_EDIT,
     procedure: "raidPlan.create",
     readOnly: false,
@@ -320,7 +330,19 @@ export const MCP_TOOLS: readonly McpTool[] = [
         characters: signupsToPlanCharacters(matches, VALID_WRITE_IN_CLASSES),
         cloneFromPlanId,
       });
-      return { planId: plan.id, signups: signups.length };
+      // Cloning copies templates and settings only; the planner then offers this step to carry
+      // AA assignments over for raiders who are coming again. Do it, as the description says.
+      const carried = cloneFromPlanId
+        ? await caller.raidPlan.applyAACarryForward({
+            sourcePlanId: cloneFromPlanId,
+            targetPlanId: plan.id,
+          })
+        : null;
+      return {
+        planId: plan.id,
+        signups: signups.length,
+        ...(carried ? { aaSlotsCarriedForward: carried.slotsCreated } : {}),
+      };
     },
   }),
   tool({
@@ -338,7 +360,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
     name: "move_plan_character",
     title: "Move a character in a raid plan",
     description:
-      "Move a roster character to a group and position, or to the bench (group and position null). Without encounterId it changes the plan's default groups; with one, only that encounter's. Groups are 1-8 and positions 1-5. If the spot is taken, use swap_plan_characters instead. planCharacterId and encounterId come from get_raid_plan.",
+      "Move a roster character to a group and position, or to the bench (group and position null). Without encounterId it changes the plan's default groups; with one, only that encounter's, which first switches the encounter to its own groups (starting from the defaults) if it was using the defaults. Groups are 1-8 and positions 1-5. If the spot is taken, use swap_plan_characters instead. planCharacterId and encounterId come from get_raid_plan.",
     scope: SCOPE.RAIDPLAN_EDIT,
     procedure: "raidPlan.moveCharacter",
     readOnly: false,
@@ -348,22 +370,22 @@ export const MCP_TOOLS: readonly McpTool[] = [
       position: z.number().int().min(1).max(5).nullable(),
       encounterId: z.string().optional(),
     }),
-    run: (caller, { planCharacterId, group, position, encounterId }) => {
+    run: async (caller, { planCharacterId, group, position, encounterId }) => {
       const target = {
         planCharacterId,
         targetGroup: group === null ? null : group - 1,
         targetPosition: group === null || position === null ? null : position - 1,
       };
-      return encounterId
-        ? caller.raidPlan.moveEncounterCharacter({ encounterId, ...target })
-        : caller.raidPlan.moveCharacter(target);
+      if (!encounterId) return caller.raidPlan.moveCharacter(target);
+      await switchToOwnGroups(caller, encounterId);
+      return caller.raidPlan.moveEncounterCharacter({ encounterId, ...target });
     },
   }),
   tool({
     name: "swap_plan_characters",
     title: "Swap two characters in a raid plan",
     description:
-      "Swap two roster characters' spots: in the plan's default groups, or with encounterId only in that encounter.",
+      "Swap two roster characters' spots: in the plan's default groups, or with encounterId only in that encounter (switching it to its own groups, starting from the defaults, if it was using them).",
     scope: SCOPE.RAIDPLAN_EDIT,
     procedure: "raidPlan.swapCharacters",
     readOnly: false,
@@ -372,10 +394,11 @@ export const MCP_TOOLS: readonly McpTool[] = [
       planCharacterIdB: z.string(),
       encounterId: z.string().optional(),
     }),
-    run: (caller, { encounterId, ...pair }) =>
-      encounterId
-        ? caller.raidPlan.swapEncounterCharacters({ encounterId, ...pair })
-        : caller.raidPlan.swapCharacters(pair),
+    run: async (caller, { encounterId, ...pair }) => {
+      if (!encounterId) return caller.raidPlan.swapCharacters(pair);
+      await switchToOwnGroups(caller, encounterId);
+      return caller.raidPlan.swapEncounterCharacters({ encounterId, ...pair });
+    },
   }),
   tool({
     name: "assign_aa_slot",
