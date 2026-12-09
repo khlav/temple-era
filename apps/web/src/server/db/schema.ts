@@ -8,6 +8,7 @@ import * as RaidSignupLinkSchema from "~/server/db/models/raid-signup-link-schem
 import * as WorldBuffSchema from "~/server/db/models/world-buff-schema";
 import * as AchievementSchema from "~/server/db/models/achievement-schema";
 import * as ViewsSchema from "~/server/db/models/views-schema";
+import * as OAuthSchema from "~/server/db/models/oauth-schema";
 
 // NOTE: views-schema is defined but not imported due to Drizzle
 
@@ -178,6 +179,8 @@ export type {
   AchievementRuleConfigWeightedAttendanceThreshold,
   AchievementRuleConfigClassAttendanceThreshold,
 } from "~/server/db/models/achievement-schema";
+
+export const { oauthClients, oauthConnections, oauthAuthorizationCodes, oauthTokens } = OAuthSchema;
 
 export const {
   primaryRaidAttendeeMap,

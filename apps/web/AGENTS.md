@@ -563,6 +563,36 @@ for is a typecheck failure rather than a runtime surprise. `check-permissions` r
 in addition to the legacy `isRaidManager` — new consumers should gate on `scopes`; see
 `docs/followups/legacy-access-booleans-cleanup.md`.
 
+## MCP server (TEMPLE-173)
+
+`/mcp` is a remote MCP server (stateless Streamable HTTP, `@modelcontextprotocol/server` v2 plus
+`mcp-handler`'s `withMcpAuth`), protected by an OAuth 2.1 authorization server this app runs itself
+on top of the NextAuth Discord login. Nothing about the site's own login changes.
+
+- **Endpoints:** `/.well-known/oauth-protected-resource[/mcp]` (RFC 9728),
+  `/.well-known/oauth-authorization-server` (RFC 8414), `POST /oauth/register` (RFC 7591, public
+  clients only), `/oauth/authorize` (consent page), `POST /oauth/token` (authorization_code with
+  PKCE S256, refresh_token rotated on every use), `POST /oauth/revoke` (RFC 7009). Issuer and
+  resource are built from the request's own host, so previews advertise themselves.
+- **Who can connect:** holders of `api-token:access` (`MCP_CONNECT_SCOPE`), the same people who
+  can make a personal API token. Losing it ends every connection at the next request or refresh.
+- **Per-connection limits:** the consent page offers None / Read / Edit per resource, capped at the
+  user's own level; `public:read` is always on. The grant is stored on `oauth_connection`, and
+  every request runs with `expand(grant) ∩ expand(live scopes)` (`~/lib/mcp-scopes.ts`), so a role
+  change narrows connections at once. Capability gates are never granted to a connection.
+- **Tools** (`~/server/mcp/tools.ts`) wrap existing tRPC procedures. A request's `McpServer`
+  registers only the tools its scopes allow, and each call goes through the procedure's own
+  scope gate with a session holding only those scopes. `mcp-tools.test.ts` fails if a tool's
+  declared scope differs from its procedure's gate. **Adding a tool:** add it to `MCP_TOOLS`
+  with the procedure it calls.
+- **Storage:** `oauth_client`, `oauth_connection`, `oauth_authorization_code`, `oauth_token`
+  (`oauth-schema.ts`). Codes and tokens are stored only as SHA-256 hashes; a code or refresh
+  token is spent in one conditional UPDATE, and replaying a code revokes what it issued.
+- Users list and disconnect their own connections on the profile page (`profile.listMcpConnections`
+  / `revokeMcpConnection`).
+- Not yet: Client ID Metadata Documents (only dynamic registration), and audit logging of tool calls
+  beyond the consent log line.
+
 ## External REST API
 
 The website provides a versioned public REST API at `/api/v1/`:
