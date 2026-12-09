@@ -166,5 +166,10 @@ export function publicOrigin(request: Request): string {
   const forwardedHost = request.headers.get("x-forwarded-host");
   const forwardedProto = request.headers.get("x-forwarded-proto");
   if (forwardedHost) return `${forwardedProto ?? "https"}://${forwardedHost}`;
-  return new URL(request.url).origin;
+  // No proxy in front (local dev). Prefer the Host header: server components and actions build
+  // a placeholder Request from headers() alone, whose URL is not the real one.
+  const host = request.headers.get("host");
+  const url = new URL(request.url);
+  if (host) return `${forwardedProto ?? url.protocol.slice(0, -1)}://${host}`;
+  return url.origin;
 }

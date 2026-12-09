@@ -4,10 +4,30 @@ import {
   isAllowedRedirectUri,
   isValidCodeChallenge,
   newSecret,
+  publicOrigin,
   redirectUriMatches,
   validateRegistration,
   verifyPkceS256,
 } from "~/server/oauth/oauth-core";
+
+describe("publicOrigin", () => {
+  const at = (headers: Record<string, string>) =>
+    publicOrigin(new Request("http://internal/", { headers }));
+
+  it("uses the proxy's forwarded host (Vercel)", () => {
+    expect(at({ "x-forwarded-host": "www.temple-era.com", host: "internal" })).toBe(
+      "https://www.temple-era.com",
+    );
+  });
+
+  it("falls back to the Host header, not the placeholder URL, with no proxy", () => {
+    expect(at({ host: "localhost:3000" })).toBe("http://localhost:3000");
+  });
+
+  it("uses the request URL when there is no Host header either", () => {
+    expect(at({})).toBe("http://internal");
+  });
+});
 
 describe("PKCE S256", () => {
   // RFC 7636 Appendix B.

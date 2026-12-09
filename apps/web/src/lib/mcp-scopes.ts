@@ -109,6 +109,13 @@ export function parseScopeParam(scope: string | null | undefined): Scope[] {
  * The consent screen's starting selection: what the client asked for if it asked for anything,
  * otherwise read access to everything the user can read. Edit is never preselected unasked.
  */
+/**
+ * Areas the consent screen never pre-selects for an app that named no scopes: the user turns them
+ * on deliberately. SQL reaches whole tables at once (private plans, hidden achievements); user
+ * permissions read who holds what.
+ */
+export const OPT_IN_RESOURCES: ReadonlySet<string> = new Set(["sql", "userpermissions"]);
+
 export function initialLevels(
   requested: readonly Scope[],
   held: readonly Scope[],
@@ -118,7 +125,7 @@ export function initialLevels(
   const levels: Record<string, ResourceLevel> = {};
   for (const { resource, max } of grantableResources(held, offered)) {
     let level: ResourceLevel;
-    if (asked.length === 0) level = "read";
+    if (asked.length === 0) level = OPT_IN_RESOURCES.has(resource.key) ? "none" : "read";
     else if (resource.edit && asked.includes(resource.edit)) level = "edit";
     else if (asked.includes(resource.read)) level = "read";
     else level = "none";

@@ -57,6 +57,9 @@ export async function runReadOnlySql(query: string): Promise<SqlResult> {
     throw new Error(`Query is longer than ${MAX_QUERY_CHARS} characters.`);
   }
   const result = await reportsClient().begin("read only", async (tx) => {
+    // Connections are pooled, and a SELECT can change session settings that outlive its
+    // transaction (set_config(..., false)). Start each call from the role's own defaults.
+    await tx.unsafe("reset all");
     // A SELECT, not SET: it takes the snapshot, after which the transaction can no longer be
     // switched to READ WRITE.
     await tx`select set_config('statement_timeout', ${SQL_TIMEOUT}, true)`;

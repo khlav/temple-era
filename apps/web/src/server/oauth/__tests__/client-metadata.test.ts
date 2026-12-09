@@ -45,6 +45,14 @@ describe("isPublicAddress", () => {
     ["fd00::1", false],
     ["fe80::1", false],
     ["::ffff:127.0.0.1", false], // mapped loopback
+    ["::ffff:7f00:1", false], // the same, hex form
+    ["::ffff:a9fe:a9fe", false], // mapped 169.254.169.254, hex form
+    ["0:0:0:0:0:ffff:a00:1", false], // mapped 10.0.0.1, uncompressed
+    ["::ffff:5db8:d70e", true], // mapped public address
+    ["::7f00:1", false], // IPv4-compatible loopback
+    ["2002:7f00:1::", false], // 6to4 wrapping loopback
+    ["2002:5db8:d70e::1", true], // 6to4 wrapping a public address
+    ["2001:0:4136:e378::1", false], // Teredo
     ["not-an-ip", false],
   ])("%s → %s", (ip, expected) => expect(isPublicAddress(ip)).toBe(expected));
 });

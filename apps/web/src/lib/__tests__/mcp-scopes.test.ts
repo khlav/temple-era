@@ -139,6 +139,22 @@ describe("consent levels", () => {
   });
 });
 
+describe("opt-in areas", () => {
+  const ADMIN = expandScopes([SCOPE.PUBLIC_READ, SCOPE.USERPERMISSIONS_EDIT, SCOPE.SQL_READ]);
+
+  it("are not pre-selected when the app names no scopes", () => {
+    const levels = initialLevels([], ADMIN);
+    expect(levels.sql).toBe("none");
+    expect(levels.userpermissions).toBe("none");
+  });
+
+  it("are pre-selected when the app asks for them", () => {
+    const levels = initialLevels([SCOPE.SQL_READ, SCOPE.USERPERMISSIONS_READ], ADMIN);
+    expect(levels.sql).toBe("read");
+    expect(levels.userpermissions).toBe("read");
+  });
+});
+
 describe("offered levels (what the tools actually use)", () => {
   const OFFERED = { raidlog: "edit", raidplan: "read", worldbuff: "read" } as const;
 

@@ -342,6 +342,7 @@ const RECENT_CALLS_PER_CONNECTION = 5;
 
 /** The user's live connections, each with its newest few tool calls, for the profile page. */
 export async function listConnections(userId: string) {
+  await pruneToolCalls().catch((err: unknown) => logger.error({ err }, "MCP audit prune failed"));
   const connections = await db
     .select({
       id: oauthConnections.id,
@@ -379,6 +380,21 @@ export async function listConnections(userId: string) {
 const MAX_AUDIT_ARGUMENT_CHARS = 4_000;
 /** How long tool calls are kept. */
 export const AUDIT_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
+const PRUNE_EVERY_MS = 60 * 60 * 1000;
+let lastPrunedAt = 0;
+
+/**
+ * Deletes every connection's calls older than the retention window, disconnected and idle apps
+ * included, at most once an hour per server instance. There is no cron: any audited call, or a
+ * visit to the profile card, is the trigger, and the table is small enough for a full scan.
+ */
+export async function pruneToolCalls(now = Date.now()) {
+  if (now - lastPrunedAt < PRUNE_EVERY_MS) return;
+  lastPrunedAt = now;
+  await db
+    .delete(oauthToolCalls)
+    .where(lt(oauthToolCalls.createdAt, new Date(now - AUDIT_RETENTION_MS)));
+}
 
 /**
  * Records one MCP tool call in the audit log. Never throws: a failed audit write is logged, and
@@ -406,15 +422,7 @@ export async function recordToolCall(entry: {
       error: entry.error?.slice(0, 1000) ?? null,
       durationMs: entry.durationMs,
     });
-    // Retention: keep the table small without a cron. Same index as the insert, so it is cheap.
-    await db
-      .delete(oauthToolCalls)
-      .where(
-        and(
-          eq(oauthToolCalls.connectionId, entry.connectionId),
-          lt(oauthToolCalls.createdAt, new Date(Date.now() - AUDIT_RETENTION_MS)),
-        ),
-      );
+    await pruneToolCalls();
   } catch (err) {
     logger.error(
       { err, connectionId: entry.connectionId, tool: entry.tool },

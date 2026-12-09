@@ -67,11 +67,34 @@ export function isPublicAddress(address: string): boolean {
   const family = isIP(address);
   if (family === 4) return !BLOCKED.check(address, "ipv4");
   if (family === 6) {
-    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
-    if (mapped) return isPublicAddress(mapped[1]!);
+    const h = expandIpv6(address);
+    // IPv6 forms that carry an IPv4 address are judged by that address, whichever notation they
+    // use (::ffff:127.0.0.1 and ::ffff:7f00:1 are the same loopback).
+    const v4 = (hi: number, lo: number) => `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+    const zero = (from: number, to: number) => h.slice(from, to).every((x) => x === 0);
+    if (zero(0, 5) && h[5] === 0xffff) return isPublicAddress(v4(h[6]!, h[7]!)); // mapped
+    if (zero(0, 6)) return isPublicAddress(v4(h[6]!, h[7]!)); // compatible (and ::, ::1)
+    if (h[0] === 0x2002) return isPublicAddress(v4(h[1]!, h[2]!)); // 6to4
+    if (h[0] === 0x2001 && h[1] === 0) return false; // Teredo: tunnels to an unknown IPv4
     return !BLOCKED.check(address, "ipv6");
   }
   return false;
+}
+
+/** An IPv6 address as its eight 16-bit groups ("::" expanded, a trailing dotted quad folded in). */
+function expandIpv6(address: string): number[] {
+  let text = address.toLowerCase().split("%")[0]!;
+  const dotted = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(text);
+  if (dotted) {
+    const [a, b, c, d] = dotted.slice(1).map(Number) as [number, number, number, number];
+    text = `${text.slice(0, dotted.index)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const [head, tail] = text.split("::") as [string, string | undefined];
+  const parse = (s: string) => (s ? s.split(":").map((x) => parseInt(x, 16)) : []);
+  const left = parse(head);
+  const right = tail === undefined ? [] : parse(tail);
+  const fill = tail === undefined ? [] : Array<number>(8 - left.length - right.length).fill(0);
+  return [...left, ...fill, ...right];
 }
 
 const documentSchema = z.object({
@@ -161,6 +184,10 @@ const guardedGet: MetadataGet = (url) =>
         res.on("error", reject);
       },
     );
+    // `timeout` above only fires on an idle socket; a host trickling a byte at a time would never
+    // trip it. This deadline covers the whole fetch, connect to last byte.
+    const deadline = setTimeout(() => req.destroy(new Error("timed out")), METADATA_TIMEOUT_MS);
+    req.on("close", () => clearTimeout(deadline));
     req.on("timeout", () => req.destroy(new Error("timed out")));
     req.on("error", reject);
   });

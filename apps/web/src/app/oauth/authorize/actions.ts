@@ -36,7 +36,16 @@ export async function signInForAuthorize(returnTo: string) {
   await signIn("discord", { redirectTo: returnTo });
 }
 
+const authorizePage = (params: AuthorizeParams) =>
+  `/oauth/authorize?${new URLSearchParams(params as Record<string, string>)}`;
+
+/**
+ * Both actions check the session before validating, as the page does: validating can fetch a
+ * client's metadata document, which an anonymous caller must not be able to trigger.
+ */
 export async function denyAuthorization(params: AuthorizeParams) {
+  const session = await auth();
+  if (!session?.user) redirect(authorizePage(params));
   const origin = await currentOrigin();
   const validation = await validateAuthorizeRequest(params, origin);
   if (validation.kind === "fatal") redirect("/");
@@ -55,24 +64,15 @@ export async function approveAuthorizationAction(
   params: AuthorizeParams,
   levels: Record<string, ResourceLevel>,
 ) {
+  const session = await auth();
+  // Without a session, or without the right to connect, the page explains what to do.
+  if (!session?.user || !can(session.user, MCP_CONNECT_SCOPE)) redirect(authorizePage(params));
+
   const origin = await currentOrigin();
   const validation = await validateAuthorizeRequest(params, origin);
   if (validation.kind === "fatal") redirect("/");
   if (validation.kind === "redirect") redirect(validation.url);
   const { request } = validation;
-
-  const session = await auth();
-  if (!session?.user)
-    redirect(`/oauth/authorize?${new URLSearchParams(params as Record<string, string>)}`);
-  if (!can(session.user, MCP_CONNECT_SCOPE)) {
-    redirect(
-      redirectWith(
-        request.redirectUri,
-        { error: "access_denied", error_description: "not permitted", state: request.state },
-        origin,
-      ),
-    );
-  }
 
   const scopes = capConnectionGrant(
     scopesForLevels(levels),
