@@ -4,6 +4,7 @@ import { VALID_WRITE_IN_CLASSES } from "~/components/raid-planner/constants";
 import { getSlotDefinitions } from "~/lib/aa-template";
 import { signupsToPlanCharacters } from "~/lib/raid-plan-signup-import";
 import { SCOPE, SCOPE_RESOURCES, can, type Scope } from "~/lib/scopes";
+import { WORLD_BUFF_ITEMS } from "~/lib/world-buffs";
 import type { OfferedLevels, ResourceLevel } from "~/lib/mcp-scopes";
 import type { createCaller } from "~/server/api/root";
 import {
@@ -45,6 +46,12 @@ const tool = <I extends z.ZodObject>(
 ): McpTool => def as unknown as McpTool;
 
 const RAID_LIST_LIMIT_MAX = 100;
+
+const worldBuffItem = z.enum(WORLD_BUFF_ITEMS);
+const worldBuffState = z.enum(["ready_to_drop", "dropped"]);
+const scheduledAt = z.iso
+  .datetime({ offset: true })
+  .describe("ISO 8601 time with its UTC offset; the guild schedules in US Eastern time");
 
 /** Which AA set a slot edit targets: the plan's default (planId) or one encounter's own. */
 const aaSlotTarget = z.object({
@@ -254,6 +261,23 @@ export const MCP_TOOLS: readonly McpTool[] = [
     run: (caller, { zoneId }) => caller.raidPlanTemplate.getByZoneId({ zoneId }),
   }),
   tool({
+    name: "list_world_buff_queue",
+    title: "List the world-buff queue",
+    description:
+      "Every character's world-buff submission, one per character and item: state (ready_to_drop is waiting, dropped is done), queueType (main, alt or backup), notes, markedInactiveAt, and the scheduled turn-ins of entries still waiting. The id of an entry is the statusId the other world-buff tools take. Filter by item and state.",
+    scope: SCOPE.PUBLIC_READ,
+    procedure: "worldBuff.getAll",
+    readOnly: true,
+    input: z.object({
+      item: worldBuffItem.optional(),
+      state: worldBuffState.optional(),
+    }),
+    run: async (caller, { item, state }) =>
+      (await caller.worldBuff.getAll()).filter(
+        (row) => (!item || row.item === item) && (!state || row.state === state),
+      ),
+  }),
+  tool({
     name: "list_past_world_buff_assignments",
     title: "List past world-buff assignments",
     description: "World-buff turn-ins that already happened.",
@@ -449,6 +473,121 @@ export const MCP_TOOLS: readonly McpTool[] = [
     run: (caller, { planId, ...rest }) =>
       caller.raidPlan.removeCharacterFromAASlot({ raidPlanId: planId, ...rest }),
   }),
+  tool({
+    name: "schedule_world_buff",
+    title: "Schedule a world-buff turn-in",
+    description:
+      "Book a turn-in time for a waiting queue entry (statusId from list_world_buff_queue). Refused if that entry is already dropped.",
+    scope: SCOPE.WORLDBUFF_EDIT,
+    procedure: "worldBuff.createAssignment",
+    readOnly: false,
+    input: z.object({
+      statusId: z.string(),
+      scheduledAt: scheduledAt,
+      notes: z.string().max(2000).nullable().optional(),
+    }),
+    run: (caller, args) => caller.worldBuff.createAssignment(args),
+  }),
+  tool({
+    name: "update_world_buff_assignment",
+    title: "Reschedule a world-buff turn-in",
+    description:
+      "Change a scheduled turn-in's time or notes, or move it to another waiting entry (statusId). Only the fields given change. assignmentId comes from list_world_buff_assignments.",
+    scope: SCOPE.WORLDBUFF_EDIT,
+    procedure: "worldBuff.updateAssignment",
+    readOnly: false,
+    input: z.object({
+      assignmentId: z.string(),
+      statusId: z.string().optional(),
+      scheduledAt: scheduledAt.optional(),
+      notes: z.string().max(2000).nullable().optional(),
+    }),
+    run: (caller, args) => caller.worldBuff.updateAssignment(args),
+  }),
+  tool({
+    name: "cancel_world_buff_assignment",
+    title: "Cancel a world-buff turn-in",
+    description:
+      "Delete a scheduled turn-in. The character stays in the queue, waiting. Confirm with the user first.",
+    scope: SCOPE.WORLDBUFF_EDIT,
+    procedure: "worldBuff.deleteAssignment",
+    readOnly: false,
+    input: z.object({ assignmentId: z.string() }),
+    run: (caller, args) => caller.worldBuff.deleteAssignment(args),
+  }),
+  tool({
+    name: "set_world_buff_state",
+    title: "Mark a world buff dropped or waiting",
+    description:
+      "Mark a queue entry dropped once the turn-in happened, or back to ready_to_drop to undo that. Marking it dropped moves its scheduled turn-ins to the past list.",
+    scope: SCOPE.WORLDBUFF_EDIT,
+    procedure: "worldBuff.setState",
+    readOnly: false,
+    input: z.object({ statusId: z.string(), state: worldBuffState }),
+    run: (caller, args) => caller.worldBuff.setState(args),
+  }),
+  tool({
+    name: "update_world_buff_entry",
+    title: "Edit a world-buff queue entry",
+    description:
+      "Change a queue entry: queueType (main, alt or backup), notes, inactive (flags someone who has gone quiet), or item, which only switches between the two heads that grant the same buff (onyxias_head and nefarians_head). Give only the fields to change.",
+    scope: SCOPE.WORLDBUFF_EDIT,
+    procedure: "worldBuff.updateQueueType",
+    readOnly: false,
+    input: z.object({
+      statusId: z.string(),
+      queueType: z.enum(["main", "alt", "backup"]).optional(),
+      notes: z.string().max(2000).nullable().optional(),
+      inactive: z.boolean().optional(),
+      item: worldBuffItem.optional(),
+    }),
+    // Each field is its own procedure, so this is not one transaction. Fields already at the
+    // asked value are skipped, which makes a retry with the same arguments safe, and a failure
+    // names the fields already saved. The head switch goes first: it is the change most likely to
+    // be refused (wrong buff, or already queued for the other head), and refusing it then leaves
+    // the rest untouched.
+    run: async (caller, { statusId, queueType, notes, inactive, item }) => {
+      const entry = async () =>
+        (await caller.worldBuff.getAll()).find((row) => row.id === statusId);
+      const current = await entry();
+      if (!current) throw new Error("World-buff queue entry not found");
+      const steps: [string, boolean, () => Promise<unknown>][] = [
+        [
+          "item",
+          !!item && item !== current.item,
+          () => caller.worldBuff.updateItem({ statusId, item: item! }),
+        ],
+        [
+          "queueType",
+          !!queueType && queueType !== current.queueType,
+          () => caller.worldBuff.updateQueueType({ statusId, queueType: queueType! }),
+        ],
+        [
+          "notes",
+          notes !== undefined && notes !== current.notes,
+          () => caller.worldBuff.updateNotes({ statusId, notes: notes! }),
+        ],
+        [
+          "inactive",
+          inactive !== undefined && inactive !== !!current.markedInactiveAt,
+          () => caller.worldBuff.setInactive({ statusId, inactive: inactive! }),
+        ],
+      ];
+      const saved: string[] = [];
+      for (const [field, needed, apply] of steps) {
+        if (!needed) continue;
+        try {
+          await apply();
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          const done = saved.length ? `${saved.join(", ")} already saved` : "nothing saved";
+          throw new Error(`Could not change ${field} (${done}): ${message}`);
+        }
+        saved.push(field);
+      }
+      return (await entry()) ?? null;
+    },
+  }),
 ];
 
 /** What an agent is told when it connects (the MCP initialize response's `instructions`). */
@@ -466,6 +605,8 @@ export const MCP_INSTRUCTIONS = [
   "- Raid plans: create_raid_plan takes an eventId (list_scheduled_raids) and a zoneId",
   "  (list_raid_templates). Roster spots and AA use planCharacterId and encounterId from",
   "  get_raid_plan; slot names come from list_aa_slots. Groups are 1-8, positions 1-5.",
+  "- World buffs: list_world_buff_queue shows who is waiting for which item; its ids are the",
+  "  statusId for scheduling a turn-in. Mark an entry dropped once the turn-in happened.",
   "- Tools marked destructive change live guild data. Confirm with the user before calling one.",
   "- If offered, query_sql answers reporting questions the other tools cannot, read-only. Prefer the",
   "  dedicated tools when one fits.",
