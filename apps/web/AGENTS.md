@@ -642,6 +642,12 @@ on top of the NextAuth Discord login. Nothing about the site's own login changes
   environment: give `mcp_reports` a password out-of-band (as for `templar`), then put its connection
   string in Doppler as `DATABASE_REPORTS_URL`. **A table granted to `reports_readonly` becomes
   queryable here too.**
+- **How clients name it:** Claude takes the connector's name from `resource_name` in the protected
+  resource metadata (`MCP_DISPLAY_NAME`, "Temple-Era.com"). `initialize` also returns a title,
+  description, website and icons (the live site's favicons, even on previews).
+- **The connector URL must be `https://www.temple-era.com/mcp`.** The apex domain 308-redirects to
+  www, and clients drop `Authorization` on a cross-host redirect: the app authorizes, then every
+  call is refused and it refreshes its token in a loop.
 - `/mcp` answers CORS (`~/server/mcp/cors.ts`, any origin, no credentials: auth is a bearer token)
   and exposes `WWW-Authenticate` so browser clients can find the authorization server.
 

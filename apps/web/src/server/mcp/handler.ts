@@ -3,6 +3,7 @@ import { withMcpAuth } from "mcp-handler";
 import { can, type Scope } from "~/lib/scopes";
 import { MCP_CONNECT_SCOPE, effectiveConnectionScopes } from "~/lib/mcp-scopes";
 import { createDiscordRouteCaller } from "~/server/api/discord-trpc-caller";
+import { MCP_DISPLAY_NAME } from "~/server/oauth/oauth-core";
 import { recordToolCall, verifyAccessToken } from "~/server/oauth/oauth-service";
 import { resolveUserAccess } from "~/server/services/access-service";
 import { MCP_INSTRUCTIONS, registerMcpTools } from "~/server/mcp/tools";
@@ -15,6 +16,10 @@ import { MCP_INSTRUCTIONS, registerMcpTools } from "~/server/mcp/tools";
  */
 
 export const MCP_RESOURCE_METADATA_PATH = "/.well-known/oauth-protected-resource/mcp";
+
+// The live site, for the icons and link clients show. Fixed rather than per request: a preview
+// deployment's assets sit behind Vercel Authentication, so a client could not load them anyway.
+const SITE_URL = "https://www.temple-era.com";
 
 type McpAuthExtra = {
   userId: string;
@@ -68,7 +73,26 @@ export function createConnectionCaller(extra: McpAuthExtra, scopes: Scope[]) {
 /** Builds the server for one request. Exported for tests. */
 export function buildMcpServer(authInfo: AuthInfo | undefined): McpServer {
   const server = new McpServer(
-    { name: "temple-era", version: "1.0.0" },
+    {
+      name: "temple-era",
+      title: MCP_DISPLAY_NAME,
+      version: "1.0.0",
+      description:
+        "Temple, a Horde guild on Ashkandi (WoW Classic Era): raids, attendance, characters, raid plans, world buffs and achievements.",
+      websiteUrl: SITE_URL,
+      icons: [
+        {
+          src: `${SITE_URL}/favicon/android-chrome-192x192.png`,
+          mimeType: "image/png",
+          sizes: ["192x192"],
+        },
+        {
+          src: `${SITE_URL}/favicon/android-chrome-512x512.png`,
+          mimeType: "image/png",
+          sizes: ["512x512"],
+        },
+      ],
+    },
     {
       instructions: MCP_INSTRUCTIONS,
     },

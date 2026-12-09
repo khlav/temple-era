@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { MCP_SCOPES_SUPPORTED } from "~/lib/mcp-scopes";
-import { MCP_PATH, publicOrigin } from "~/server/oauth/oauth-core";
+import { MCP_DISPLAY_NAME, MCP_PATH, publicOrigin } from "~/server/oauth/oauth-core";
 
 /*
  * HTTP pieces shared by the OAuth endpoints. They take no cookies, so they answer cross-origin
@@ -50,7 +50,8 @@ export function protectedResourceMetadata(request: Request) {
     authorization_servers: [origin],
     scopes_supported: MCP_SCOPES_SUPPORTED,
     bearer_methods_supported: ["header"],
-    resource_name: "Temple",
+    resource_name: MCP_DISPLAY_NAME,
+    resource_documentation: `${origin}/profile`,
   };
 }
 
