@@ -35,6 +35,7 @@ export const SCOPE = {
   ACHIEVEMENT_READ: "achievement:read",
   ACHIEVEMENT_EDIT: "achievement:edit",
   SOFTRES_READ: "softres:read",
+  SQL_READ: "sql:read",
   TEMPLAR_ACCESS: "templar:access",
   API_TOKEN_ACCESS: "api-token:access",
 } as const;
@@ -66,6 +67,7 @@ export const SCOPES = [
   SCOPE.USERPERMISSIONS_READ,
   SCOPE.WORLDBUFF_READ,
   SCOPE.ACHIEVEMENT_READ,
+  SCOPE.SQL_READ, // drizzle/0013
 ] as const;
 
 // Compile-time guard: adding a scope to SCOPE but forgetting to list it in SCOPES (so it would
@@ -138,6 +140,15 @@ export const SCOPE_RESOURCES: readonly ScopeResource[] = [
     read: SCOPE.SOFTRES_READ,
     edit: null,
     readDescription: "view SoftRes scans and create SRs.",
+    editDescription: null,
+  },
+  {
+    key: "sql",
+    label: "SQL reporting",
+    read: SCOPE.SQL_READ,
+    edit: null,
+    readDescription:
+      "run read-only SQL over the reporting tables (raids, attendance, characters, raid plans including private ones, achievements including hidden ones). Through connected apps only.",
     editDescription: null,
   },
   {

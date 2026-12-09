@@ -71,40 +71,44 @@ const updateRaidBench = async (db: DB, session: Session, raidId: number, raidDat
 };
 
 export const raid = createTRPCRouter({
-  getRaids: publicProcedure.query(async ({ ctx }) => {
-    const raids = await ctx.db.query.raids.findMany({
-      orderBy: (raids, { desc }) => [desc(raids.date)],
-      columns: {
-        createdById: false,
-        updatedById: false,
-        createdAt: false,
-        updatedAt: false,
-      },
-      with: {
-        creator: {
-          columns: {
-            name: true,
-            image: true,
+  getRaids: publicProcedure
+    // Optional: the site loads every raid; the MCP list_raids tool asks for only the newest few.
+    .input(z.object({ limit: z.number().int().min(1).max(500) }).optional())
+    .query(async ({ ctx, input }) => {
+      const raids = await ctx.db.query.raids.findMany({
+        orderBy: (raids, { desc }) => [desc(raids.date)],
+        limit: input?.limit,
+        columns: {
+          createdById: false,
+          updatedById: false,
+          createdAt: false,
+          updatedAt: false,
+        },
+        with: {
+          creator: {
+            columns: {
+              name: true,
+              image: true,
+            },
+          },
+          raidLogs: {
+            columns: {
+              raidLogId: true,
+            },
           },
         },
-        raidLogs: {
-          columns: {
-            raidLogId: true,
-          },
-        },
-      },
-    });
-    const raidsWithRaidLogIds = raids.map(
-      (r) =>
-        ({
-          ...r,
-          raidLogs: undefined,
-          raidLogIds: r.raidLogs.map((rl) => rl.raidLogId),
-          bench: {},
-        }) as Raid,
-    );
-    return raidsWithRaidLogIds ?? null;
-  }),
+      });
+      const raidsWithRaidLogIds = raids.map(
+        (r) =>
+          ({
+            ...r,
+            raidLogs: undefined,
+            raidLogIds: r.raidLogs.map((rl) => rl.raidLogId),
+            bench: {},
+          }) as Raid,
+      );
+      return raidsWithRaidLogIds ?? null;
+    }),
 
   getRaidById: publicProcedure.input(z.number()).query(async ({ ctx, input }) => {
     const initialRaidResult = await ctx.db

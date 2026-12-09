@@ -221,7 +221,7 @@ See `src/` for the directory layout — organized by feature under `components/`
   all check these strings.
   - Each resource has `<resource>:read` and `<resource>:edit`, and **edit includes read**:
     `raidlog`, `raidplan`, `character`, `worldbuff`, `achievement`, `userpermissions`.
-    `softres:read` has no edit level.
+    `softres:read` and `sql:read` (MCP's `query_sql`) have no edit level.
   - `templar:access` and `api-token:access` are on/off capability gates.
   - `public:read` is everything public. Every user holds it by default (`DEFAULT_MEMBER_SCOPES`),
     and logged-out visitors are treated as holding it. It is never assigned to a role.
@@ -563,6 +563,71 @@ for is a typecheck failure rather than a runtime surprise. `check-permissions` r
 in addition to the legacy `isRaidManager` — new consumers should gate on `scopes`; see
 `docs/followups/legacy-access-booleans-cleanup.md`.
 
+## MCP server (TEMPLE-173)
+
+`/mcp` is a remote MCP server (stateless Streamable HTTP, `@modelcontextprotocol/server` v2 plus
+`mcp-handler`'s `withMcpAuth`), protected by an OAuth 2.1 authorization server this app runs itself
+on top of the NextAuth Discord login. Nothing about the site's own login changes.
+
+- **Endpoints:** `/.well-known/oauth-protected-resource[/mcp]` (RFC 9728),
+  `/.well-known/oauth-authorization-server` (RFC 8414), `POST /oauth/register` (RFC 7591, public
+  clients only), `/oauth/authorize` (consent page), `POST /oauth/token` (authorization_code with
+  PKCE S256, refresh_token rotated on every use), `POST /oauth/revoke` (RFC 7009). Issuer and
+  resource are built from the request's own host, so previews advertise themselves.
+- **Who can connect:** holders of `api-token:access` (`MCP_CONNECT_SCOPE`), the same people who
+  can make a personal API token: the Raid Manager and Admin system roles (Admin since
+  `drizzle/0010`). Losing it ends every connection at the next request or refresh.
+  `api-token:access` does not count towards the legacy `isRaidManager` flag, so Admins holding it
+  do not start resolving as raid managers.
+- **Per-connection limits:** the consent page offers None / Read / Edit per resource, capped at the
+  user's own level **and** at the highest level any tool uses (`MCP_OFFERED_LEVELS`), so nobody
+  grants an Edit no tool can use; `public:read` is always on. The server action re-caps whatever
+  the browser posts. The grant is stored on `oauth_connection`, and
+  every request runs with `expand(grant) ∩ expand(live scopes)` (`~/lib/mcp-scopes.ts`), so a role
+  change narrows connections at once. Capability gates are never granted to a connection.
+- **Tools** (`~/server/mcp/tools.ts`) wrap existing tRPC procedures. A request's `McpServer`
+  registers only the tools its scopes allow, and each call goes through the procedure's own
+  scope gate with a session holding only those scopes. `mcp-tools.test.ts` fails if a tool's
+  declared scope differs from its procedure's gate. **Adding a tool:** add it to `MCP_TOOLS`
+  with the procedure it calls.
+- **Client identity:** two ways. Dynamic registration (`POST /oauth/register`) gives a random
+  `tmcp_client_…` id; the consent page says the app *named itself*. Or the client uses an https URL
+  as its `client_id` (Client ID Metadata Documents, the MCP 2025-11-25 default): `/authorize`
+  fetches that JSON (`~/server/oauth/client-metadata.ts`), stores it on `oauth_client`
+  (`metadata_document`, `fetched_at`, refetched after 1h), and the consent page names the domain
+  as verified. The fetch is SSRF-fenced: https only, every address connected to must be public
+  (checked inside the socket's own DNS lookup, so rebinding cannot slip past), no redirects, 5s
+  timeout, 16 KB cap. A loopback document is therefore refused even in dev.
+- **Storage:** `oauth_client`, `oauth_connection`, `oauth_authorization_code`, `oauth_token`
+  (`oauth-schema.ts`). Codes and tokens are stored only as SHA-256 hashes; a code or refresh
+  token is spent in one conditional UPDATE. Replaying a spent code, or a rotated-out refresh
+  token, means a secret leaked: the whole connection is revoked (`revokeReplayedConnection`).
+- **Audit log:** every tool call is a row in `oauth_tool_call` (tool, arguments capped at 4,000
+  characters, ok/error, duration), written by `recordToolCall`. A failed audit write is logged and
+  never fails the call. `pruneToolCalls` deletes every connection's rows older than 90 days
+  (disconnected and idle apps included), at most once an hour per server instance, triggered by any
+  audited call or a profile-card view; no cron. Not granted to the `templar` SQL role.
+- **Token rotation is atomic:** spending a code or refresh token and issuing its replacement happen
+  in one transaction, so a failed insert leaves the old one usable instead of looking like reuse.
+  `resource` is compared via `canonicalResource` (trailing slashes stripped) everywhere.
+- Users list and disconnect their own connections, with each one's five latest calls, on the
+  profile page (`profile.listMcpConnections` / `revokeMcpConnection`).
+- **`query_sql`** (`~/server/mcp/sql-tool.ts`) is the one tool that is not a tRPC procedure: ad hoc
+  read-only SQL, run as the `mcp_reports` login role (`drizzle/0012`), a member of
+  `reports_readonly` only. So **the database decides what it can see**: the same explicit allow-list
+  as Templar's SQL (see "Read-only SQL access"); anything else answers "permission denied". On top:
+  a READ ONLY transaction locked by an initial SELECT, one statement per call, 10s timeout (also set
+  on the role), 200 rows via a cursor. It is gated on its own scope, **`sql:read`** (`drizzle/0013`,
+  no role holds it by default), not on the scopes of the data it reaches: ad hoc SQL can join and
+  export whole tables, and the allow-list (today including private raid plans and hidden
+  achievements) can grow. The consent page offers SQL only where `DATABASE_REPORTS_URL` is set,
+  and the tool is listed only then. Setting it up per
+  environment: give `mcp_reports` a password out-of-band (as for `templar`), then put its connection
+  string in Doppler as `DATABASE_REPORTS_URL`. **A table granted to `reports_readonly` becomes
+  queryable here too.**
+- `/mcp` answers CORS (`~/server/mcp/cors.ts`, any origin, no credentials: auth is a bearer token)
+  and exposes `WWW-Authenticate` so browser clients can find the authorization server.
+
 ## External REST API
 
 The website provides a versioned public REST API at `/api/v1/`:
@@ -714,7 +779,8 @@ A read-only GraphQL API at `GET|POST /api/v2/graphql`. Uses Pothos (code-first s
 
 ## Read-only SQL access
 
-The `templar` login role (member of `reports_readonly`, migrations `0029`/`0030`) can `SELECT` an explicit
+The `templar` login role, and since `0012` the `mcp_reports` login role behind MCP's `query_sql`
+(both members of `reports_readonly`, migrations `0029`/`0030`), can `SELECT` an explicit
 allow-list of tables — raids, attendance, recipes, raid plans, and (since `0051`) `achievement`,
 `achievement_tier`, `achievement_award` and `season`. There is deliberately no `ALTER DEFAULT PRIVILEGES`, so a
 new table is invisible to it until a migration grants it. The `auth_*` and access-control tables are never

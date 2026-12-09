@@ -2,6 +2,7 @@ import { auth } from "~/server/auth";
 import React from "react";
 import { ProfileEditor } from "~/components/profile/profile-editor";
 import { ApiAccessCard } from "~/components/profile/api-access-card";
+import { McpConnectionsCard } from "~/components/profile/mcp-connections-card";
 import { redirect } from "next/navigation";
 import { type Metadata } from "next";
 import { createPageMetadata } from "~/lib/site-metadata";
@@ -38,8 +39,9 @@ export default async function ProfileIndex() {
         <div className="w-full lg:w-1/2">
           <ProfileEditor />
         </div>
-        <div className="w-full lg:w-1/2">
+        <div className="flex w-full flex-col gap-8 lg:w-1/2">
           <ApiAccessCard />
+          <McpConnectionsCard />
         </div>
       </div>
     </main>

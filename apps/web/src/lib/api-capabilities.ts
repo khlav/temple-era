@@ -226,7 +226,8 @@ export const CAPABILITY_DOMAINS: CapabilityDomain[] = [
   {
     id: "users-and-access",
     name: "Users, roles and access",
-    description: "Site accounts, sessions, API tokens, roles and Discord role bindings.",
+    description:
+      "Site accounts, sessions, API tokens, roles, Discord role bindings and connected MCP apps.",
     tables: [
       "auth_user",
       "auth_account",
@@ -237,6 +238,11 @@ export const CAPABILITY_DOMAINS: CapabilityDomain[] = [
       "discord_role_binding",
       "discord_pending_role_grant",
       "discord_sync_state",
+      "oauth_client",
+      "oauth_connection",
+      "oauth_authorization_code",
+      "oauth_token",
+      "oauth_tool_call",
     ],
     read: {
       rest: ["GET /api/v1/me"],

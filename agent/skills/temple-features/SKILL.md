@@ -219,6 +219,17 @@ Attendance reports, Achievements. These need a permission:
     permissions) at **None**, **Read** or **Edit**; Edit includes Read. Public pages need no grant.
 - **Manage achievements** (`/achievements/manage`) — achievement management
 
+### Connecting an AI app (MCP)
+
+Raid managers and admins can connect an AI app that speaks MCP (Claude, for example) to
+`https://www.temple-era.com/mcp`. The app opens a Temple page: sign in with Discord as usual, then pick
+**None**, **Read** or **Edit** for each area. It can never do more than the person who connected it, and
+public data is always included. The page says whether Temple could verify who publishes the app. It can
+search characters and raids, read attendance, raids, raid plans, world buffs and (for admins) roles, and, if
+allowed Edit, refresh a raid log or set a character's alts. Someone an admin has given the **SQL reporting**
+permission can also let an app run read-only SQL over the same reporting tables Templar uses. Connected apps are listed on the **Profile**
+page with what each did recently, and each can be disconnected there.
+
 ### Attendance: cancelled raids count for everyone
 
 Attendance is credits over the last 6 completed lockout weeks (Tuesday reset), at most +3 a week: +1 each

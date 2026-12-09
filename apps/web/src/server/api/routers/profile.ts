@@ -5,6 +5,7 @@ import { users } from "~/server/db/schema";
 import { eq } from "drizzle-orm";
 import { encryptToken } from "~/server/api/token-crypto";
 import { SCOPE } from "~/lib/scopes";
+import { listConnections, revokeConnection } from "~/server/oauth/oauth-service";
 
 export const profile = createTRPCRouter({
   getMyProfile: protectedProcedure.query(async ({ ctx }) => {
@@ -152,4 +153,14 @@ export const profile = createTRPCRouter({
         .where(eq(users.id, ctx.session.user.id));
       return { templarEnabled: input.enabled };
     }),
+
+  // MCP connections (TEMPLE-173): each user sees and revokes only their own. Not scope-gated, so
+  // someone who lost the right to connect can still disconnect what they had.
+  listMcpConnections: protectedProcedure.query(({ ctx }) => listConnections(ctx.session.user.id)),
+
+  revokeMcpConnection: protectedProcedure
+    .input(z.object({ connectionId: z.string().uuid() }))
+    .mutation(async ({ ctx, input }) => ({
+      revoked: await revokeConnection(ctx.session.user.id, input.connectionId),
+    })),
 });
