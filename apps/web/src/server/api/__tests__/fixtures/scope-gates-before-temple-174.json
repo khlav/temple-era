@@ -1,0 +1,467 @@
+{
+  "DELETE app/api/v1/characters/[id]/primary/route.ts": [
+    "character:manage"
+  ],
+  "DELETE app/api/v1/raid-plans/[id]/route.ts": [
+    "raidplan:manage"
+  ],
+  "DELETE app/api/v1/raid-templates/[zoneId]/encounters/[encounterId]/route.ts": [
+    "raidplan:manage"
+  ],
+  "DELETE app/api/v1/raid-templates/[zoneId]/groups/[groupId]/route.ts": [
+    "raidplan:manage"
+  ],
+  "DELETE app/api/v1/raids/[id]/route.ts": [
+    "raidlog:manage"
+  ],
+  "DELETE app/api/v1/world-buffs/assignments/[id]/route.ts": [
+    "worldbuff:manage"
+  ],
+  "GET app/api/v1/raid-plans/[id]/route.ts": [
+    "raidplan:manage"
+  ],
+  "GET app/api/v1/raid-plans/route.ts": [
+    "raidplan:manage"
+  ],
+  "GET app/api/v1/raid-templates/[zoneId]/route.ts": [
+    "raidplan:manage"
+  ],
+  "GET app/api/v1/raid-templates/route.ts": [
+    "raidplan:manage"
+  ],
+  "GET app/api/v1/scheduled-raids/[eventId]/signups/route.ts": [
+    "raidplan:manage"
+  ],
+  "GET app/api/v1/scheduled-raids/route.ts": [
+    "raidplan:manage"
+  ],
+  "GET app/api/v1/world-buffs/assignments/route.ts": [
+    "worldbuff:manage"
+  ],
+  "PATCH app/api/v1/me/templar/route.ts": [
+    "templar:access"
+  ],
+  "PATCH app/api/v1/raid-plans/[id]/roster/[planCharacterId]/route.ts": [
+    "raidplan:manage"
+  ],
+  "PATCH app/api/v1/raid-plans/[id]/route.ts": [
+    "raidplan:manage"
+  ],
+  "PATCH app/api/v1/raid-templates/[zoneId]/route.ts": [
+    "raidplan:manage"
+  ],
+  "PATCH app/api/v1/raids/[id]/route.ts": [
+    "raidlog:manage"
+  ],
+  "PATCH app/api/v1/world-buffs/assignments/[id]/route.ts": [
+    "worldbuff:manage"
+  ],
+  "PATCH app/api/v1/world-buffs/status/[id]/route.ts": [
+    "worldbuff:manage"
+  ],
+  "POST app/api/v1/achievements/[id]/grant/route.ts": [
+    "achievement:manage"
+  ],
+  "POST app/api/v1/achievements/route.ts": [
+    "achievement:manage"
+  ],
+  "POST app/api/v1/admin/connections/route.ts": [
+    "userpermissions:manage"
+  ],
+  "POST app/api/v1/raid-plans/[id]/sync-signups/route.ts": [
+    "raidplan:manage"
+  ],
+  "POST app/api/v1/raid-plans/route.ts": [
+    "raidplan:manage"
+  ],
+  "POST app/api/v1/raid-templates/[zoneId]/encounters/reorder/route.ts": [
+    "raidplan:manage"
+  ],
+  "POST app/api/v1/raid-templates/[zoneId]/encounters/route.ts": [
+    "raidplan:manage"
+  ],
+  "POST app/api/v1/raid-templates/[zoneId]/groups/route.ts": [
+    "raidplan:manage"
+  ],
+  "POST app/api/v1/raids/[id]/refresh-logs/route.ts": [
+    "raidlog:manage"
+  ],
+  "POST app/api/v1/raids/route.ts": [
+    "raidlog:manage"
+  ],
+  "POST app/api/v1/softres/route.ts": [
+    "softres:access"
+  ],
+  "POST app/api/v1/world-buffs/assignments/route.ts": [
+    "worldbuff:manage"
+  ],
+  "POST app/api/v1/world-buffs/status/route.ts": [
+    "worldbuff:manage"
+  ],
+  "PUT app/api/v1/characters/[id]/secondaries/route.ts": [
+    "character:manage"
+  ],
+  "PUT app/api/v1/raid-plans/[id]/aa-slots/route.ts": [
+    "raidplan:manage"
+  ],
+  "PUT app/api/v1/raid-plans/[id]/encounters/[encounterId]/roster/route.ts": [
+    "raidplan:manage"
+  ],
+  "PUT app/api/v1/raid-plans/[id]/encounters/[encounterId]/route.ts": [
+    "raidplan:manage"
+  ],
+  "PUT app/api/v1/raid-plans/[id]/roster/route.ts": [
+    "raidplan:manage"
+  ],
+  "PUT app/api/v1/raid-templates/[zoneId]/encounters/[encounterId]/route.ts": [
+    "raidplan:manage"
+  ],
+  "PUT app/api/v1/raid-templates/[zoneId]/groups/[groupId]/route.ts": [
+    "raidplan:manage"
+  ],
+  "PUT app/api/v1/raids/[id]/bench/route.ts": [
+    "raidlog:manage"
+  ],
+  "server/api/routers/achievement.ts:createAchievement": [
+    "achievement:manage"
+  ],
+  "server/api/routers/achievement.ts:deleteAchievement": [
+    "achievement:manage"
+  ],
+  "server/api/routers/achievement.ts:getAdminCatalog": [
+    "achievement:manage"
+  ],
+  "server/api/routers/achievement.ts:getRandomIcons": [
+    "achievement:manage"
+  ],
+  "server/api/routers/achievement.ts:grantAchievement": [
+    "achievement:manage"
+  ],
+  "server/api/routers/achievement.ts:listAchievements": [
+    "achievement:manage"
+  ],
+  "server/api/routers/achievement.ts:revokeAward": [
+    "achievement:manage"
+  ],
+  "server/api/routers/achievement.ts:searchIcons": [
+    "achievement:manage"
+  ],
+  "server/api/routers/achievement.ts:updateAchievement": [
+    "achievement:manage"
+  ],
+  "server/api/routers/character.ts:getCharactersWithSecondaries": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/character.ts:updateIsIgnored": [
+    "character:manage"
+  ],
+  "server/api/routers/character.ts:updatePrimaryCharacter": [
+    "character:manage"
+  ],
+  "server/api/routers/profile.ts:generateApiToken": [
+    "api-token:access"
+  ],
+  "server/api/routers/profile.ts:revokeApiToken": [
+    "api-token:access"
+  ],
+  "server/api/routers/profile.ts:setTemplarEnabled": [
+    "templar:access"
+  ],
+  "server/api/routers/raid-helper.ts:findPotentialPlayers": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-helper.ts:getEventDetails": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-helper.ts:matchSignupsToCharacters": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan-template.ts:addEncounter": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan-template.ts:createTemplateEncounterGroup": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan-template.ts:deleteEncounter": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan-template.ts:deleteTemplate": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan-template.ts:deleteTemplateEncounterGroup": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan-template.ts:getAll": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan-template.ts:getByZoneId": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan-template.ts:reorderEncounterGroups": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan-template.ts:reorderEncounters": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan-template.ts:updateEncounter": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan-template.ts:updateTemplate": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan-template.ts:updateTemplateEncounterGroup": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan-template.ts:upsertTemplate": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:addCharacter": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:applyAACarryForward": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:assignCharacterToAASlot": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:benchEncounterAssignments": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:clearAAAssignmentsForCharacter": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:clearPresence": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:create": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:createEncounter": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:createEncounterGroup": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:delete": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:deleteCharacter": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:deleteEncounter": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:deleteEncounterGroup": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:deleteEncounterNote": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:getAAAssignmentsForCharacter": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:getById": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:getExistingPlansForEvents": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:getPastPlans": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:getPresence": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:moveCharacter": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:moveEncounterCharacter": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:previewAACarryForward": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:pushDefaultAAAssignments": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:refreshCharacters": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:removeCharacterFromAASlot": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:reorderAASlotCharacters": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:reorderEncounterGroups": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:reorderEncounters": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:resetEncounterToDefault": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:saveEncounterStructure": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:searchCharacters": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:swapCharacters": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:swapEncounterCharacters": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:togglePublic": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:transferEncounterAssignments": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:update": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:updateCharacter": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:updateEncounter": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:updateEncounterGroup": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:upsertEncounterNote": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-plan.ts:upsertPresence": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-signup-link.ts:candidatesForRaid": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-signup-link.ts:forRaid": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-signup-link.ts:list": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-signup-link.ts:reassign": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-signup-link.ts:rerun": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-signup-link.ts:timelineForOccurrence": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid-signup-link.ts:unmatchedPastOccurrences": [
+    "raidplan:manage"
+  ],
+  "server/api/routers/raid.ts:addBenchCharacters": [
+    "raidlog:manage"
+  ],
+  "server/api/routers/raid.ts:delete": [
+    "raidlog:manage"
+  ],
+  "server/api/routers/raid.ts:insertRaid": [
+    "raidlog:manage"
+  ],
+  "server/api/routers/raid.ts:updateRaid": [
+    "raidlog:manage"
+  ],
+  "server/api/routers/raidlog.ts:getWclLogById": [
+    "raidlog:manage"
+  ],
+  "server/api/routers/raidlog.ts:importAndGetRaidLogByRaidLogId": [
+    "raidlog:manage"
+  ],
+  "server/api/routers/raidlog.ts:insertRaidLogWithAttendees": [
+    "raidlog:manage"
+  ],
+  "server/api/routers/raidlog.ts:refreshRaidLogByRaidLogId": [
+    "raidlog:manage"
+  ],
+  "server/api/routers/softres.ts:getSoftResLinksFromDiscord": [
+    "softres:access"
+  ],
+  "server/api/routers/softres.ts:getSoftResRaidData": [
+    "softres:access"
+  ],
+  "server/api/routers/user.ts:createRole": [
+    "userpermissions:manage"
+  ],
+  "server/api/routers/user.ts:deleteBinding": [
+    "userpermissions:manage"
+  ],
+  "server/api/routers/user.ts:deleteRole": [
+    "userpermissions:manage"
+  ],
+  "server/api/routers/user.ts:getResolvedAccess": [
+    "userpermissions:manage"
+  ],
+  "server/api/routers/user.ts:getSyncState": [
+    "userpermissions:manage"
+  ],
+  "server/api/routers/user.ts:grantRoleToDiscordUser": [
+    "userpermissions:manage"
+  ],
+  "server/api/routers/user.ts:grantRoleToUser": [
+    "userpermissions:manage"
+  ],
+  "server/api/routers/user.ts:listBindings": [
+    "userpermissions:manage"
+  ],
+  "server/api/routers/user.ts:listGuildRoles": [
+    "userpermissions:manage"
+  ],
+  "server/api/routers/user.ts:listRoles": [
+    "userpermissions:manage"
+  ],
+  "server/api/routers/user.ts:revokeRoleFromUser": [
+    "userpermissions:manage"
+  ],
+  "server/api/routers/user.ts:triggerDiscordSync": [
+    "userpermissions:manage"
+  ],
+  "server/api/routers/user.ts:updateRole": [
+    "userpermissions:manage"
+  ],
+  "server/api/routers/user.ts:upsertBinding": [
+    "userpermissions:manage"
+  ],
+  "server/api/routers/world-buff.ts:createAssignment": [
+    "worldbuff:manage"
+  ],
+  "server/api/routers/world-buff.ts:deleteAssignment": [
+    "worldbuff:manage"
+  ],
+  "server/api/routers/world-buff.ts:deleteStatus": [
+    "worldbuff:manage"
+  ],
+  "server/api/routers/world-buff.ts:listPastAssignments": [
+    "worldbuff:manage"
+  ],
+  "server/api/routers/world-buff.ts:setInactive": [
+    "worldbuff:manage"
+  ],
+  "server/api/routers/world-buff.ts:setState": [
+    "worldbuff:manage"
+  ],
+  "server/api/routers/world-buff.ts:updateAssignment": [
+    "worldbuff:manage"
+  ],
+  "server/api/routers/world-buff.ts:updateItem": [
+    "worldbuff:manage"
+  ],
+  "server/api/routers/world-buff.ts:updateNotes": [
+    "worldbuff:manage"
+  ],
+  "server/api/routers/world-buff.ts:updateQueueType": [
+    "worldbuff:manage"
+  ],
+  "server/api/routers/world-buff.ts:updateSubmission": [
+    "worldbuff:manage"
+  ]
+}

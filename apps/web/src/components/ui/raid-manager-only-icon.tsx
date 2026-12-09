@@ -6,7 +6,7 @@ import { cn } from "~/lib/utils";
 
 /**
  * Prefix icon for flagging manager-gated UI (tab labels, section headers, etc.) as
- * "Raid Manager Only" — start using this wherever raidplan:manage-gated content needs a
+ * "Raid Manager Only" — start using this wherever raidplan:edit-gated content needs a
  * visible marker instead of just being conditionally rendered.
  */
 export function RaidManagerOnlyIcon({

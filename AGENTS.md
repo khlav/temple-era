@@ -285,6 +285,12 @@ A third bot — separate from this repo, and **not** joining it — consumes `/a
 
 **Never change the v1 REST wire formats, the proxy route, the OpenAPI spec (`apps/web/src/lib/openapi-registry.ts`), or the meaning of `TEMPLE_WEB_API_TOKEN`** without treating it as a breaking change to an external consumer you cannot see. This is a release gate, not a guideline.
 
+One sanctioned exception so far: **TEMPLE-174** (2026-12) renamed the scope strings that v1
+output carries (`/api/v1/capabilities`, the OpenAPI 403 descriptions) from `<resource>:manage` to
+`<resource>:read`/`:edit`, with the owner's sign-off. Templar sees little use, so the bar was to
+keep it *running* — routes, paths, token auth and response shapes are unchanged — not to keep
+every string byte-identical.
+
 ## CI
 
 `.github/workflows/ci.yml` runs on every PR and on pushes to `main`. A `changes`

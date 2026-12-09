@@ -43,7 +43,7 @@ import { BuffIcon, DragonBuffIcon, WorldBuffIcon } from "./world-buff-icon";
 import { NotesIndicator, QUEUE_TYPE_ICON } from "./queue-type-icon";
 import { useScheduleDialog } from "./schedule-dialog-context";
 import { useSetWorldBuffState } from "./use-world-buff-mutations";
-import { SCOPE } from "~/lib/scopes";
+import { can, SCOPE } from "~/lib/scopes";
 import { EASTERN_TIMEZONE, formatEasternDateTime } from "~/lib/raid-formatting";
 import {
   computeDefaultScheduledAt,
@@ -224,7 +224,7 @@ function BuffNudgeRow({
 
 export function AssignmentList() {
   const { data: session } = useSession();
-  const canManage = !!session?.user?.scopes?.includes(SCOPE.WORLDBUFF_MANAGE);
+  const canManage = can(session?.user, SCOPE.WORLDBUFF_EDIT);
   const { toast } = useToast();
   const utils = api.useUtils();
 

@@ -23,7 +23,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { SCOPE, type Scope } from "~/lib/scopes";
+import { can, SCOPE, type Scope } from "~/lib/scopes";
 
 export interface AppPage {
   name: string;
@@ -49,55 +49,53 @@ export const APP_PAGES: AppPage[] = [
     path: "/raids/new",
     icon: FilePlus,
     area: "Raid Manager",
-    requiredScope: SCOPE.RAIDLOG_MANAGE,
+    requiredScope: SCOPE.RAIDLOG_EDIT,
   },
   {
     name: "Raid planner",
     path: "/raid-manager/raid-planner",
     icon: DraftingCompass,
     area: "Raid Manager",
-    requiredScope: SCOPE.RAIDPLAN_MANAGE,
+    requiredScope: SCOPE.RAIDPLAN_EDIT,
   },
   {
     name: "Manage Mains <-> Alts",
     path: "/raid-manager/characters",
     icon: Users,
     area: "Raid Manager",
-    requiredScope: SCOPE.RAIDPLAN_MANAGE,
+    requiredScope: SCOPE.RAIDPLAN_EDIT,
   },
   {
     name: "Refresh WCL log",
     path: "/raid-manager/log-refresh",
     icon: ListRestart,
     area: "Raid Manager",
-    requiredScope: SCOPE.RAIDPLAN_MANAGE,
+    requiredScope: SCOPE.RAIDPLAN_EDIT,
   },
   {
     name: "Scan Softres",
     path: "/softres",
     icon: ScanLine,
     area: "Raid Manager",
-    requiredScope: SCOPE.SOFTRES_ACCESS,
+    requiredScope: SCOPE.SOFTRES_READ,
   },
   {
     name: "User permissions",
     path: "/admin/user-management",
     icon: ShieldCheck,
     area: "Admin",
-    requiredScope: SCOPE.USERPERMISSIONS_MANAGE,
+    requiredScope: SCOPE.USERPERMISSIONS_EDIT,
   },
   {
     name: "Manage achievements",
     path: "/achievements/manage",
     icon: Award,
     area: "Admin",
-    requiredScope: SCOPE.ACHIEVEMENT_MANAGE,
+    requiredScope: SCOPE.ACHIEVEMENT_EDIT,
   },
 ];
 
 /** Pages visible to a user holding the given scopes — public pages plus any scope match. */
 export function getVisiblePages(scopes: readonly Scope[] | undefined | null): AppPage[] {
-  return APP_PAGES.filter(
-    (page) => !page.requiredScope || (scopes?.includes(page.requiredScope) ?? false),
-  );
+  return APP_PAGES.filter((page) => !page.requiredScope || can(scopes, page.requiredScope));
 }

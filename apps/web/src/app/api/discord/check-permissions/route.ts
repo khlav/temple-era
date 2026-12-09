@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import {
   CheckPermissionsRequestSchema,
-  RAIDLOG_MANAGE_SCOPE,
-  SOFTRES_ACCESS_SCOPE,
+  LEGACY_SCOPE_ALIASES,
+  RAIDLOG_EDIT_SCOPE,
+  SOFTRES_READ_SCOPE,
   firstIssueMessage,
   type CheckPermissionsResponse,
 } from "@temple-era/contracts";
@@ -16,12 +17,12 @@ import { resolveUserAccess } from "~/server/services/access-service";
 import type { SCOPE } from "~/lib/scopes";
 
 // The contracts package cannot import ~/lib/scopes (it is tied to a Postgres enum and is
-// web-only), so it carries `raidlog:manage` as its own literal. This assignment is the
+// web-only), so it carries `raidlog:edit` and `softres:read` as its own literals. This assignment is the
 // compile-time proof that the two never drift: if either literal changes, this line stops
 // typechecking.
-const _scopeLiteralsAgree: typeof SCOPE.RAIDLOG_MANAGE = RAIDLOG_MANAGE_SCOPE;
+const _scopeLiteralsAgree: typeof SCOPE.RAIDLOG_EDIT = RAIDLOG_EDIT_SCOPE;
 void _scopeLiteralsAgree;
-const _softresScopeLiteralsAgree: typeof SCOPE.SOFTRES_ACCESS = SOFTRES_ACCESS_SCOPE;
+const _softresScopeLiteralsAgree: typeof SCOPE.SOFTRES_READ = SOFTRES_READ_SCOPE;
 void _softresScopeLiteralsAgree;
 
 export async function POST(request: Request) {
@@ -92,10 +93,17 @@ export async function POST(request: Request) {
     // `scopes` is the field callers should gate on. `isRaidManager` is kept only because the
     // deployed bot and any other consumer still read it — see
     // docs/followups/legacy-access-booleans-cleanup.md for what has to happen before it goes.
+    //
+    // Each legacy scope name is sent beside its TEMPLE-174 name for one release, so a bot build
+    // that still checks `raidlog:manage` / `softres:access` keeps working through deploy skew.
+    const legacyAliases = access.scopes.flatMap((scope) => {
+      const alias = LEGACY_SCOPE_ALIASES[scope];
+      return alias ? [alias] : [];
+    });
     const payload: CheckPermissionsResponse = {
       hasAccount: true,
       isRaidManager: access.isRaidManager,
-      scopes: access.scopes,
+      scopes: [...access.scopes, ...legacyAliases],
     };
     return await compressResponse(payload, request);
   } catch (error) {

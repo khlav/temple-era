@@ -6,7 +6,7 @@ import {
   publicProcedure,
   scopedProcedure,
 } from "~/server/api/trpc";
-import { SCOPE } from "~/lib/scopes";
+import { can, SCOPE } from "~/lib/scopes";
 import { WORLD_BUFF_ITEMS } from "~/lib/world-buffs";
 import {
   WorldBuffServiceError,
@@ -41,7 +41,7 @@ function toTRPCError(error: unknown): never {
 }
 
 // `getAll`/`listActiveAssignments` are public, but a resolved Discord identity is only meant for
-// worldbuff:manage viewers (the DM icon in the UI) — redact it for everyone else rather than
+// worldbuff:read viewers (the DM icon in the UI) — redact it for everyone else rather than
 // gating the whole query behind the scope.
 function redactDiscord<T extends { discordUserId: string | null; discordUsername: string | null }>(
   row: T,
@@ -56,7 +56,7 @@ export const worldBuffRouter = createTRPCRouter({
   // leak without touching the shape callers that only care about active rows depend on.
   getAll: publicProcedure.query(async ({ ctx }) => {
     const session = await ctx.getSession();
-    const canManage = !!session?.user?.scopes?.includes(SCOPE.WORLDBUFF_MANAGE);
+    const canManage = can(session?.user, SCOPE.WORLDBUFF_READ);
     const rows = await getMatrix();
     return rows.map((row) => {
       const trimmed = row.state === "ready_to_drop" ? row : { ...row, assignments: [] };
@@ -66,12 +66,12 @@ export const worldBuffRouter = createTRPCRouter({
 
   listActiveAssignments: publicProcedure.query(async ({ ctx }) => {
     const session = await ctx.getSession();
-    const canManage = !!session?.user?.scopes?.includes(SCOPE.WORLDBUFF_MANAGE);
+    const canManage = can(session?.user, SCOPE.WORLDBUFF_READ);
     const rows = await listActiveAssignments();
     return canManage ? rows : rows.map((row) => ({ ...row, status: redactDiscord(row.status) }));
   }),
 
-  listPastAssignments: scopedProcedure(SCOPE.WORLDBUFF_MANAGE).query(() => listPastAssignments()),
+  listPastAssignments: scopedProcedure(SCOPE.WORLDBUFF_READ).query(() => listPastAssignments()),
 
   submitAvailability: protectedProcedure
     .input(
@@ -95,7 +95,7 @@ export const worldBuffRouter = createTRPCRouter({
   // someone's queue placement after the fact is a raid-lead call — the UI only ever exposes
   // this via the manager-only QueueTypeMenu, so the server should enforce that too rather than
   // leaving it reachable by any authenticated session.
-  updateQueueType: scopedProcedure(SCOPE.WORLDBUFF_MANAGE)
+  updateQueueType: scopedProcedure(SCOPE.WORLDBUFF_EDIT)
     .input(z.object({ statusId: z.string().uuid(), queueType: worldBuffQueueTypeSchema }))
     .mutation(async ({ ctx, input }) => {
       try {
@@ -107,7 +107,7 @@ export const worldBuffRouter = createTRPCRouter({
 
   // Row-menu "Switch to X" action — currently only used to swap a submission between Onyxia's
   // Head and Nefarian's Head. The service enforces same-buff-only, not just the UI's own gating.
-  updateItem: scopedProcedure(SCOPE.WORLDBUFF_MANAGE)
+  updateItem: scopedProcedure(SCOPE.WORLDBUFF_EDIT)
     .input(z.object({ statusId: z.string().uuid(), item: worldBuffItemSchema }))
     .mutation(async ({ ctx, input }) => {
       try {
@@ -117,7 +117,7 @@ export const worldBuffRouter = createTRPCRouter({
       }
     }),
 
-  updateNotes: scopedProcedure(SCOPE.WORLDBUFF_MANAGE)
+  updateNotes: scopedProcedure(SCOPE.WORLDBUFF_EDIT)
     .input(z.object({ statusId: z.string().uuid(), notes: z.string().max(2000).nullable() }))
     .mutation(async ({ ctx, input }) => {
       try {
@@ -129,7 +129,7 @@ export const worldBuffRouter = createTRPCRouter({
 
   // General manager edit (name/roster link/notes) — also backs the quick "link a character"
   // action, which only ever sends characterName+characterId.
-  updateSubmission: scopedProcedure(SCOPE.WORLDBUFF_MANAGE)
+  updateSubmission: scopedProcedure(SCOPE.WORLDBUFF_EDIT)
     .input(
       z.object({
         statusId: z.string().uuid(),
@@ -146,7 +146,7 @@ export const worldBuffRouter = createTRPCRouter({
       }
     }),
 
-  setState: scopedProcedure(SCOPE.WORLDBUFF_MANAGE)
+  setState: scopedProcedure(SCOPE.WORLDBUFF_EDIT)
     .input(z.object({ statusId: z.string().uuid(), state: worldBuffStateSchema }))
     .mutation(async ({ ctx, input }) => {
       try {
@@ -158,7 +158,7 @@ export const worldBuffRouter = createTRPCRouter({
 
   // Manual "gone quiet" flag — deliberately independent of `state`/`setState`, so it can't
   // un-drop a lifetime completion and doesn't share that mutation's audit `source` concept.
-  setInactive: scopedProcedure(SCOPE.WORLDBUFF_MANAGE)
+  setInactive: scopedProcedure(SCOPE.WORLDBUFF_EDIT)
     .input(z.object({ statusId: z.string().uuid(), inactive: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
       try {
@@ -168,7 +168,7 @@ export const worldBuffRouter = createTRPCRouter({
       }
     }),
 
-  createAssignment: scopedProcedure(SCOPE.WORLDBUFF_MANAGE)
+  createAssignment: scopedProcedure(SCOPE.WORLDBUFF_EDIT)
     .input(
       z.object({
         statusId: z.string().uuid(),
@@ -184,7 +184,7 @@ export const worldBuffRouter = createTRPCRouter({
       }
     }),
 
-  updateAssignment: scopedProcedure(SCOPE.WORLDBUFF_MANAGE)
+  updateAssignment: scopedProcedure(SCOPE.WORLDBUFF_EDIT)
     .input(
       z.object({
         assignmentId: z.string().uuid(),
@@ -201,7 +201,7 @@ export const worldBuffRouter = createTRPCRouter({
       }
     }),
 
-  deleteAssignment: scopedProcedure(SCOPE.WORLDBUFF_MANAGE)
+  deleteAssignment: scopedProcedure(SCOPE.WORLDBUFF_EDIT)
     .input(z.object({ assignmentId: z.string().uuid() }))
     .mutation(async ({ input }) => {
       try {
@@ -213,7 +213,7 @@ export const worldBuffRouter = createTRPCRouter({
 
   // Unlike submitAvailability/updateQueueType (open self-service), deleting a submission
   // outright is manager-only — it's destructive and cascades to any scheduled turn-in for it.
-  deleteStatus: scopedProcedure(SCOPE.WORLDBUFF_MANAGE)
+  deleteStatus: scopedProcedure(SCOPE.WORLDBUFF_EDIT)
     .input(z.object({ statusId: z.string().uuid() }))
     .mutation(async ({ input }) => {
       try {

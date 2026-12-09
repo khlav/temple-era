@@ -37,10 +37,16 @@ describe("resolveUserAccess", () => {
   });
 
   it("merges role scopes and derives the legacy flags", async () => {
-    roleRows = [{ scopes: ["raidplan:manage"] }, { scopes: ["raidplan:manage", "softres:access"] }];
+    roleRows = [{ scopes: ["raidplan:edit"] }, { scopes: ["raidplan:edit", "softres:read"] }];
     accountRows = [{ discordId: "111" }];
     const access = await resolveUserAccess("u1");
-    expect(access.scopes.sort()).toEqual(["raidplan:manage", "softres:access"]);
+    // public:read is every user's default; raidplan:read is implied by raidplan:edit.
+    expect(access.scopes.sort()).toEqual([
+      "public:read",
+      "raidplan:edit",
+      "raidplan:read",
+      "softres:read",
+    ]);
     expect(access).toMatchObject({ isRaidManager: true, isAdmin: false, isSuperadmin: false });
   });
 

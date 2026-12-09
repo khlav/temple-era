@@ -42,7 +42,7 @@ import { TRPCError } from "@trpc/server";
 import { getSlotNames } from "~/lib/aa-template";
 import { slugifyEncounterName } from "~/server/api/helpers/raid-plan-helpers";
 import { type db as database } from "~/server/db";
-import { SCOPE } from "~/lib/scopes";
+import { can, SCOPE } from "~/lib/scopes";
 
 const PRESENCE_ACTIVE_WINDOW_MS = 60_000;
 const PRESENCE_RETENTION_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -130,7 +130,7 @@ export const raidPlanRouter = createTRPCRouter({
    * Check which Raid-Helper events have existing raid plans.
    * Returns a map of raidHelperEventId -> raidPlanId for events that have plans.
    */
-  getExistingPlansForEvents: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  getExistingPlansForEvents: scopedProcedure(SCOPE.RAIDPLAN_READ)
     .input(
       z.object({
         raidHelperEventIds: z.array(z.string()),
@@ -183,7 +183,7 @@ export const raidPlanRouter = createTRPCRouter({
    * Get past plans - plans not linked to any of the current scheduled events.
    * Returns basic plan info for display in a list.
    */
-  getPastPlans: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  getPastPlans: scopedProcedure(SCOPE.RAIDPLAN_READ)
     .input(
       z.object({
         currentEventIds: z.array(z.string()),
@@ -227,7 +227,7 @@ export const raidPlanRouter = createTRPCRouter({
   /**
    * Fetch a raid plan by ID with all characters and encounters
    */
-  getById: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  getById: scopedProcedure(SCOPE.RAIDPLAN_READ)
     .input(z.object({ planId: raidPlanIdOrLegacyUuidSchema }))
     .query(async ({ ctx, input }) => {
       // Small per-request head: identity, version and editor names. The heavy, viewer-agnostic
@@ -323,7 +323,7 @@ export const raidPlanRouter = createTRPCRouter({
 
       if (!row.isPublic) {
         const session = await ctx.getSession();
-        if (!session?.user?.scopes?.includes(SCOPE.RAIDPLAN_MANAGE)) {
+        if (!can(session?.user, SCOPE.RAIDPLAN_READ)) {
           // Same answer as getPublicById gives for a private plan, so this can't probe for one.
           throw new TRPCError({ code: "NOT_FOUND", message: "Raid plan not found" });
         }
@@ -332,7 +332,7 @@ export const raidPlanRouter = createTRPCRouter({
       return { version: raidPlanVersion(row) };
     }),
 
-  getPresence: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  getPresence: scopedProcedure(SCOPE.RAIDPLAN_READ)
     .input(z.object({ planId: raidPlanIdSchema }))
     .query(async ({ ctx, input }) => {
       await cleanupStalePresence(ctx.db);
@@ -399,7 +399,7 @@ export const raidPlanRouter = createTRPCRouter({
       });
     }),
 
-  upsertPresence: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  upsertPresence: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         planId: raidPlanIdSchema,
@@ -433,7 +433,7 @@ export const raidPlanRouter = createTRPCRouter({
       return { success: true };
     }),
 
-  clearPresence: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  clearPresence: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         planId: raidPlanIdSchema,
@@ -457,7 +457,7 @@ export const raidPlanRouter = createTRPCRouter({
   /**
    * Toggle the public visibility of a raid plan
    */
-  togglePublic: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  togglePublic: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         planId: raidPlanIdSchema,
@@ -564,7 +564,7 @@ export const raidPlanRouter = createTRPCRouter({
   /**
    * Delete a raid plan (cascades to characters, encounters, assignments)
    */
-  delete: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  delete: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(z.object({ planId: raidPlanIdSchema }))
     .mutation(async ({ ctx, input }) => {
       const result = await ctx.db
@@ -585,7 +585,7 @@ export const raidPlanRouter = createTRPCRouter({
   /**
    * Create a new encounter for a raid plan
    */
-  createEncounter: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  createEncounter: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         planId: raidPlanIdSchema,
@@ -646,7 +646,7 @@ export const raidPlanRouter = createTRPCRouter({
   /**
    * Update an encounter (toggle useDefaultGroups, rename, or update AA template)
    */
-  updateEncounter: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  updateEncounter: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         encounterId: z.string().uuid(),
@@ -761,7 +761,7 @@ export const raidPlanRouter = createTRPCRouter({
   /**
    * Delete an encounter (cascades to assignments)
    */
-  deleteEncounter: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  deleteEncounter: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(z.object({ encounterId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
       const planId = await getRaidPlanIdForEncounter(ctx.db, input.encounterId);
@@ -787,7 +787,7 @@ export const raidPlanRouter = createTRPCRouter({
   /**
    * Upsert an encounter note (insert or update on encounterId + sortOrder unique constraint)
    */
-  upsertEncounterNote: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  upsertEncounterNote: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         encounterId: z.string().uuid(),
@@ -836,7 +836,7 @@ export const raidPlanRouter = createTRPCRouter({
   /**
    * Delete an encounter note by ID
    */
-  deleteEncounterNote: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  deleteEncounterNote: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(z.object({ noteId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
       const note = await ctx.db
@@ -867,7 +867,7 @@ export const raidPlanRouter = createTRPCRouter({
   /**
    * Update a raid plan (name, default AA template, etc.)
    */
-  update: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  update: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         planId: raidPlanIdSchema,
@@ -936,7 +936,7 @@ export const raidPlanRouter = createTRPCRouter({
   /**
    * Create a new raid plan from Raid-Helper event with matched characters
    */
-  create: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  create: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         raidHelperEventId: z.string(),
@@ -1232,7 +1232,7 @@ export const raidPlanRouter = createTRPCRouter({
   /**
    * Search for characters to add/replace in a raid plan
    */
-  searchCharacters: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  searchCharacters: scopedProcedure(SCOPE.RAIDPLAN_READ)
     .input(
       z.object({
         query: z.string().min(1).max(100),
@@ -1269,7 +1269,7 @@ export const raidPlanRouter = createTRPCRouter({
   /**
    * Update a raid plan character (replace with different character)
    */
-  updateCharacter: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  updateCharacter: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         planCharacterId: z.string().uuid(),
@@ -1308,7 +1308,7 @@ export const raidPlanRouter = createTRPCRouter({
    * Move a character to a different group/position (for drag-and-drop)
    * Uses fixed slots - no position shifting
    */
-  moveCharacter: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  moveCharacter: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         planCharacterId: z.string().uuid(),
@@ -1345,7 +1345,7 @@ export const raidPlanRouter = createTRPCRouter({
    * Add a character to a specific slot in a raid plan
    * Use targetGroup: -1 to add to bench (null group/position)
    */
-  addCharacter: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  addCharacter: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         planId: raidPlanIdSchema,
@@ -1397,7 +1397,7 @@ export const raidPlanRouter = createTRPCRouter({
   /**
    * Delete a character from a raid plan
    */
-  deleteCharacter: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  deleteCharacter: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         planCharacterId: z.string().uuid(),
@@ -1427,7 +1427,7 @@ export const raidPlanRouter = createTRPCRouter({
   /**
    * Swap two characters' positions (for cross-group drag-and-drop)
    */
-  swapCharacters: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  swapCharacters: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         planCharacterIdA: z.string().uuid(),
@@ -1490,7 +1490,7 @@ export const raidPlanRouter = createTRPCRouter({
   /**
    * Move a character to a different group/position within an encounter
    */
-  moveEncounterCharacter: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  moveEncounterCharacter: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         encounterId: z.string().uuid(),
@@ -1536,7 +1536,7 @@ export const raidPlanRouter = createTRPCRouter({
   /**
    * Swap two characters' positions within an encounter
    */
-  swapEncounterCharacters: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  swapEncounterCharacters: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         encounterId: z.string().uuid(),
@@ -1631,7 +1631,7 @@ export const raidPlanRouter = createTRPCRouter({
    * Reset encounter assignments to match the default group configuration.
    * This deletes all custom encounter assignments and recreates them from the default positions.
    */
-  resetEncounterToDefault: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  resetEncounterToDefault: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         encounterId: z.string().uuid(),
@@ -1698,7 +1698,7 @@ export const raidPlanRouter = createTRPCRouter({
    * For default/trash view: provide raidPlanId
    * Characters can be assigned to multiple slots in the same context.
    */
-  assignCharacterToAASlot: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  assignCharacterToAASlot: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z
         .object({
@@ -1784,7 +1784,7 @@ export const raidPlanRouter = createTRPCRouter({
    * For default/trash view: provide raidPlanId
    * If slotName is not provided, removes from all slots in the context.
    */
-  removeCharacterFromAASlot: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  removeCharacterFromAASlot: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z
         .object({
@@ -1828,7 +1828,7 @@ export const raidPlanRouter = createTRPCRouter({
    * For encounter-specific: provide encounterId
    * For default/trash view: provide raidPlanId
    */
-  reorderAASlotCharacters: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  reorderAASlotCharacters: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z
         .object({
@@ -1884,7 +1884,7 @@ export const raidPlanRouter = createTRPCRouter({
    * Clear all AA slot assignments for a specific plan character.
    * Used when replacing a character and user chooses to clear assignments.
    */
-  clearAAAssignmentsForCharacter: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  clearAAAssignmentsForCharacter: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         planCharacterId: z.string().uuid(),
@@ -1908,7 +1908,7 @@ export const raidPlanRouter = createTRPCRouter({
    * For each encounter where fromPlanCharacterId has a non-null group position,
    * assign that position to toPlanCharacterId and bench fromPlanCharacterId.
    */
-  transferEncounterAssignments: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  transferEncounterAssignments: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         fromPlanCharacterId: z.string().uuid(),
@@ -1970,7 +1970,7 @@ export const raidPlanRouter = createTRPCRouter({
    * Bench a character in all custom encounter group assignments.
    * Sets groupNumber and position to null for all encounter assignments.
    */
-  benchEncounterAssignments: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  benchEncounterAssignments: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         planCharacterId: z.string().uuid(),
@@ -1995,7 +1995,7 @@ export const raidPlanRouter = createTRPCRouter({
    * When preview=true, returns a summary without making changes.
    * When preview=false (default), performs the push and returns the summary.
    */
-  pushDefaultAAAssignments: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  pushDefaultAAAssignments: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         raidPlanId: raidPlanIdSchema,
@@ -2227,7 +2227,7 @@ export const raidPlanRouter = createTRPCRouter({
    * Matches characters by characterId (write-ins are excluded).
    * Matches encounters by encounterName.
    */
-  previewAACarryForward: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  previewAACarryForward: scopedProcedure(SCOPE.RAIDPLAN_READ)
     .input(
       z.object({
         sourcePlanId: raidPlanIdSchema,
@@ -2312,7 +2312,7 @@ export const raidPlanRouter = createTRPCRouter({
    * Characters matched by characterId; encounters matched by encounterName.
    * Write-in characters (no characterId) are skipped.
    */
-  applyAACarryForward: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  applyAACarryForward: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         sourcePlanId: raidPlanIdSchema,
@@ -2453,7 +2453,7 @@ export const raidPlanRouter = createTRPCRouter({
    * Reconciles existing characters with new list, preserving assignments
    * for characters that remain (by keeping the same raidPlanCharacters.id UUID).
    */
-  refreshCharacters: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  refreshCharacters: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         planId: raidPlanIdSchema,
@@ -2619,7 +2619,7 @@ export const raidPlanRouter = createTRPCRouter({
   /**
    * Bulk reorder encounters. Wrapped in a transaction.
    */
-  reorderEncounters: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  reorderEncounters: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         encounters: z.array(
@@ -2663,7 +2663,7 @@ export const raidPlanRouter = createTRPCRouter({
    * Create an encounter group for a raid plan.
    * Sort order is computed as max across both encounters and groups + 1.
    */
-  createEncounterGroup: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  createEncounterGroup: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         planId: raidPlanIdSchema,
@@ -2707,7 +2707,7 @@ export const raidPlanRouter = createTRPCRouter({
   /**
    * Update an encounter group's name.
    */
-  updateEncounterGroup: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  updateEncounterGroup: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         groupId: z.string().uuid(),
@@ -2733,7 +2733,7 @@ export const raidPlanRouter = createTRPCRouter({
    * "promote": set groupId = null on child encounters (keep them as top-level)
    * "deleteChildren": delete all encounters that belong to this group
    */
-  deleteEncounterGroup: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  deleteEncounterGroup: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         groupId: z.string().uuid(),
@@ -2768,7 +2768,7 @@ export const raidPlanRouter = createTRPCRouter({
    * Reorder both encounter groups and encounters in the flat top-level list.
    * Groups and ungrouped encounters share a global sort space.
    */
-  reorderEncounterGroups: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  reorderEncounterGroups: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         groups: z.array(
@@ -2820,7 +2820,7 @@ export const raidPlanRouter = createTRPCRouter({
    * Bulk save the entire encounter and group structure (names, orders, parent-child).
    * Wrapped in a transaction for atomicity.
    */
-  saveEncounterStructure: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  saveEncounterStructure: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         planId: raidPlanIdSchema,
@@ -2891,7 +2891,7 @@ export const raidPlanRouter = createTRPCRouter({
    * Get AA slot assignments for a specific plan character.
    * Used to check if a character has assignments before replacing them.
    */
-  getAAAssignmentsForCharacter: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  getAAAssignmentsForCharacter: scopedProcedure(SCOPE.RAIDPLAN_READ)
     .input(
       z.object({
         planCharacterId: z.string().uuid(),

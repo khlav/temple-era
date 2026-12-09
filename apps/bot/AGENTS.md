@@ -86,7 +86,7 @@ The bot operates through three main message handlers:
 
 - **Bot Initialization** (`bot.ts`): Sets up Discord client with aggressive cache limits to reduce memory usage. Configures event handlers and optional thread cleanup cron job.
 
-- **Permission Checking** (`permissionChecker.ts`): Validates that users have a linked Discord account and hold the `raidlog:manage` scope, via the Temple Ashkandi API. Exposes `canManageRaidLogs`, which reads the response's `scopes` (defaulting to `[]` if absent — a type-level guard only, since the web route always sends it). The older `isRaidManager` flag is broader than the gate the write routes actually enforce and is no longer read here; it still exists in the response for now — see `docs/followups/legacy-access-booleans-cleanup.md`.
+- **Permission Checking** (`permissionChecker.ts`): Validates that users have a linked Discord account and hold the `raidlog:edit` scope, via the Temple Ashkandi API. For one release after TEMPLE-174 it also accepts the scope's legacy name (`raidlog:manage`), since the web app and the bot deploy separately (`LEGACY_SCOPE_ALIASES` in `@temple-era/contracts`). Exposes `canManageRaidLogs`, which reads the response's `scopes` (defaulting to `[]` if absent — a type-level guard only, since the web route always sends it). The older `isRaidManager` flag is broader than the gate the write routes actually enforce and is no longer read here; it still exists in the response for now — see `docs/followups/legacy-access-booleans-cleanup.md`.
 
 - **WCL Detection** (**`@temple-era/wcl`**, not a local module): Extracts Warcraft Logs URLs and report IDs. This used to be `services/wclDetector.ts`; it moved to `packages/wcl` because `apps/web` had its own copy that had drifted — see that package's README for the divergences. Import it as a package (`from "@temple-era/wcl"`), and add tests there rather than here.
 
@@ -139,7 +139,7 @@ The web app that owns these endpoints lives in this monorepo at `apps/web` (hand
 
 The bot communicates with four Temple Ashkandi API endpoints:
 
-1. `POST /api/discord/check-permissions` - Verifies the user holds `raidlog:manage`
+1. `POST /api/discord/check-permissions` - Verifies the user holds `raidlog:edit`
 2. `POST /api/discord/create-raid` - Creates raid entry from WCL link
 3. `POST /api/discord/update-raid` - Replaces the WCL report behind an edited message
 4. `POST /api/discord/update-bench` - Updates raid bench with character names

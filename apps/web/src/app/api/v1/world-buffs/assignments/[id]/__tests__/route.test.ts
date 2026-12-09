@@ -74,7 +74,7 @@ describe("PATCH /api/v1/world-buffs/assignments/[id]", () => {
     vi.clearAllMocks();
   });
 
-  it("403s without worldbuff:manage", async () => {
+  it("403s without worldbuff:edit", async () => {
     mockValidateApiToken.mockResolvedValue({ user: { id: "u1", scopes: [] } });
 
     const { PATCH } = await import("~/app/api/v1/world-buffs/assignments/[id]/route");
@@ -88,7 +88,7 @@ describe("PATCH /api/v1/world-buffs/assignments/[id]", () => {
 
   it("400s on a non-UUID id", async () => {
     mockValidateApiToken.mockResolvedValue({
-      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_MANAGE] },
+      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_EDIT] },
     });
 
     const { PATCH } = await import("~/app/api/v1/world-buffs/assignments/[id]/route");
@@ -101,7 +101,7 @@ describe("PATCH /api/v1/world-buffs/assignments/[id]", () => {
 
   it("maps a NOT_FOUND service error to 404", async () => {
     mockValidateApiToken.mockResolvedValue({
-      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_MANAGE] },
+      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_EDIT] },
     });
     mockUpdateAssignment.mockRejectedValue(
       new WorldBuffServiceError("NOT_FOUND", "Assignment not found"),
@@ -117,7 +117,7 @@ describe("PATCH /api/v1/world-buffs/assignments/[id]", () => {
 
   it("returns 200 with the enriched assignment on success", async () => {
     mockValidateApiToken.mockResolvedValue({
-      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_MANAGE] },
+      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_EDIT] },
     });
     mockUpdateAssignment.mockResolvedValue({ id: VALID_ID });
     mockGetAssignmentById.mockResolvedValue(mockRow);
@@ -139,7 +139,7 @@ describe("DELETE /api/v1/world-buffs/assignments/[id]", () => {
     vi.clearAllMocks();
   });
 
-  it("403s without worldbuff:manage", async () => {
+  it("403s without worldbuff:edit", async () => {
     mockValidateApiToken.mockResolvedValue({ user: { id: "u1", scopes: [] } });
 
     const { DELETE } = await import("~/app/api/v1/world-buffs/assignments/[id]/route");
@@ -153,7 +153,7 @@ describe("DELETE /api/v1/world-buffs/assignments/[id]", () => {
 
   it("maps a NOT_FOUND service error to 404", async () => {
     mockValidateApiToken.mockResolvedValue({
-      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_MANAGE] },
+      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_EDIT] },
     });
     mockDeleteAssignment.mockRejectedValue(
       new WorldBuffServiceError("NOT_FOUND", "Assignment not found"),
@@ -169,7 +169,7 @@ describe("DELETE /api/v1/world-buffs/assignments/[id]", () => {
 
   it("returns 200 on success", async () => {
     mockValidateApiToken.mockResolvedValue({
-      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_MANAGE] },
+      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_EDIT] },
     });
     mockDeleteAssignment.mockResolvedValue({ id: VALID_ID });
 

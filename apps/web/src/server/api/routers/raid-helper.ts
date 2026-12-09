@@ -380,7 +380,7 @@ export const raidHelperRouter = createTRPCRouter({
    * where that is an expected, unremarkable outcome, not a real error. Defaults to false
    * (throws) so an explicit user-triggered import still surfaces a genuine "not found".
    */
-  getEventDetails: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  getEventDetails: scopedProcedure(SCOPE.RAIDPLAN_READ)
     .input(z.object({ eventId: z.string(), soft: z.boolean().optional() }))
     .query(async ({ input }) => {
       // First, fetch the event/channel to check if we need to resolve lastEventId
@@ -526,7 +526,7 @@ export const raidHelperRouter = createTRPCRouter({
    * Match Raid-Helper signups to database characters
    * Uses prefix matching and class matching to find the best match
    */
-  matchSignupsToCharacters: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  matchSignupsToCharacters: scopedProcedure(SCOPE.RAIDPLAN_READ)
     .input(
       z.object({
         signups: z.array(
@@ -549,7 +549,7 @@ export const raidHelperRouter = createTRPCRouter({
    * Find potential players based on attendance history
    * Excludes players already signed up (by primary character ID)
    */
-  findPotentialPlayers: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  findPotentialPlayers: scopedProcedure(SCOPE.RAIDPLAN_READ)
     .input(
       z.object({
         registeredPrimaryCharacterIds: z.array(z.number()),

@@ -11,11 +11,11 @@ booleans from them:
 
 | Boolean | Derived as |
 |---|---|
-| `isRaidManager` | holds **any** of `raidlog:manage`, `raidplan:manage`, `character:manage`, `softres:access`, `templar:access`, `api-token:access` |
-| `isAdmin` | holds `userpermissions:manage` |
+| `isRaidManager` | holds **any** of `raidlog:edit`, `raidplan:edit`, `character:edit`, `softres:read`, `templar:access`, `api-token:access` |
+| `isAdmin` | holds `userpermissions:edit` |
 
 `isRaidManager` is therefore **broader than any single gate**. Every `/api/discord/*` write
-route enforces `raidlog:manage` specifically, so a user with only `character:manage` reads
+route enforces `raidlog:edit` specifically, so a user with only `character:edit` reads
 as `isRaidManager: true` and is then rejected by the route.
 
 ## What has already been done
@@ -24,7 +24,7 @@ The `packages/contracts` PR closed the gap on the bot side:
 
 - `check-permissions` now returns `scopes` alongside `isRaidManager` (**additive** — no
   existing field changed).
-- `apps/bot` gates on `raidlog:manage` from `scopes`, via
+- `apps/bot` gates on `raidlog:edit` from `scopes`, via
   `PermissionCheckResult.canManageRaidLogs`.
 
 `apps/bot/src/services/permissionChecker.ts`'s `resolveCanManageRaidLogs` no longer falls
@@ -34,6 +34,15 @@ bot guards with `?? []` (a type-level guard, not a real fallback), rather than a
 schema change below has already happened.
 
 ## What is left
+
+### Legacy scope-name aliases (TEMPLE-174)
+
+TEMPLE-174 renamed `raidlog:manage` → `raidlog:edit` and `softres:access` → `softres:read`. For one
+release `check-permissions` sends each legacy name beside its new one, and the bot accepts either,
+so neither deploy order breaks raid-log creation or `/sr`. Once both the web app and the bot run
+the TEMPLE-174 build, delete `LEGACY_SCOPE_ALIASES` (`packages/contracts/src/discord/common.ts`),
+the alias step in `check-permissions/route.ts`, and the fallback in the bot's `holdsScope`.
+
 
 This step is a **breaking change to consumers outside this repo**:
 

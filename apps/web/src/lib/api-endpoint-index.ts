@@ -48,7 +48,7 @@ export const OFF_SPEC_ENDPOINTS: EndpointEntry[] = [
     tags: ["SoftRes"],
     operationId: null,
     auth: "token",
-    scopes: ["softres:access"],
+    scopes: ["softres:read"],
     inSpec: false,
   },
   {
@@ -58,12 +58,12 @@ export const OFF_SPEC_ENDPOINTS: EndpointEntry[] = [
     tags: ["Admin"],
     operationId: null,
     auth: "token",
-    scopes: ["userpermissions:manage"],
+    scopes: ["userpermissions:edit"],
     inSpec: false,
   },
 ];
 
-const SCOPE_PATTERN = /\b([a-z-]+:(?:manage|access))\b/g;
+const SCOPE_PATTERN = /\b([a-z-]+:(?:read|edit|access))\b/g;
 
 function scopesMentioned(text: string): Scope[] {
   const found = new Set<Scope>();

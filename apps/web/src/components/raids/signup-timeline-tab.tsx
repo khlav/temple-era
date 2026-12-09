@@ -293,7 +293,7 @@ interface SignupTimelineTabProps {
   raidId: number;
   enabled: boolean;
   /** Passed straight through to SignupVsRaidLogCard's edit affordance — same
-   * RAIDPLAN_MANAGE gate as the page header's signup-link control. */
+   * RAIDPLAN_EDIT gate as the page header's signup-link control. */
   canEditSignupLink?: boolean;
 }
 
@@ -313,7 +313,7 @@ export function SignupTimelineTab({ raidId, enabled, canEditSignupLink }: Signup
   const timelineQuery = api.raidSignupLink.timelineForRaid.useQuery({ raidId }, { enabled });
   const link = timelineQuery.data?.link ?? null;
 
-  // getEventDetails is RAIDPLAN_MANAGE-scoped (it proxies Raid Helper's API), but this
+  // getEventDetails is RAIDPLAN_READ-scoped (it proxies Raid Helper's API), but this
   // tab itself is public — gating on canEditSignupLink too stops it firing (and
   // console-erroring on the guaranteed UNAUTHORIZED) for every non-manager viewer.
   const liveQuery = api.raidHelper.getEventDetails.useQuery(

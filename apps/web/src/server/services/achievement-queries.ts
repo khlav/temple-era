@@ -936,7 +936,7 @@ export interface AdminAchievement {
 
 /** Backs the Manage Achievements admin panel — every achievement, every tier, every holder in one
  *  pass (small tables at this guild's scale, so one nested query beats N+1 per-tier holder
- *  fetches). Not gated here; the achievement.getAdminCatalog procedure is the ACHIEVEMENT_MANAGE
+ *  fetches). Not gated here; the achievement.getAdminCatalog procedure is the ACHIEVEMENT_READ
  *  gate. */
 export async function getAdminCatalog(db: DB): Promise<AdminAchievement[]> {
   const rows = await db.query.achievements.findMany({

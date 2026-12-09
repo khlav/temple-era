@@ -295,11 +295,15 @@ export const raidLog = createTRPCRouter({
   /*
     Admin procedures
    */
-  getWclLogById: scopedProcedure(SCOPE.RAIDLOG_MANAGE)
+  getWclLogById: scopedProcedure(SCOPE.RAIDLOG_READ)
     .input(z.string())
     .query(async ({ input }) => await queryGetWclLogById(input)),
 
-  importAndGetRaidLogByRaidLogId: scopedProcedure(SCOPE.RAIDLOG_MANAGE)
+  // A query that WRITES (it re-imports the report and rewrites the log, attendees and characters),
+  // so it gates on edit, not read: a read-only grant must never reach it. It stays a query only
+  // because raidlog-loader drives it with useQuery; scope-matrix.test.ts lists it in
+  // WRITING_QUERIES so the guard knows the edit gate is deliberate.
+  importAndGetRaidLogByRaidLogId: scopedProcedure(SCOPE.RAIDLOG_EDIT)
     .input(z.string())
     .query(async ({ ctx, input }) => {
       // Always fetch fresh data from WCL and update database
@@ -323,13 +327,13 @@ export const raidLog = createTRPCRouter({
       return await queryGetRaidLogById(ctx.db, input);
     }),
 
-  insertRaidLogWithAttendees: scopedProcedure(SCOPE.RAIDLOG_MANAGE)
+  insertRaidLogWithAttendees: scopedProcedure(SCOPE.RAIDLOG_EDIT)
     .input(inputInsertRaidLogWithAttendees)
     .mutation(async ({ ctx, input }) =>
       mutateInsertRaidLogWithAttendees(ctx.db, ctx.session, input),
     ),
 
-  refreshRaidLogByRaidLogId: scopedProcedure(SCOPE.RAIDLOG_MANAGE)
+  refreshRaidLogByRaidLogId: scopedProcedure(SCOPE.RAIDLOG_EDIT)
     .input(z.string())
     .mutation(async ({ ctx, input }) => {
       // Fetch fresh data from WCL API

@@ -54,7 +54,7 @@ import { DragonBuffIcon, WorldBuffIcon } from "./world-buff-icon";
 import { NotesIndicator, QUEUE_TYPE_ICON, type WorldBuffQueueType } from "./queue-type-icon";
 import { useScheduleDialog } from "./schedule-dialog-context";
 import { useSetWorldBuffState } from "./use-world-buff-mutations";
-import { SCOPE } from "~/lib/scopes";
+import { can, SCOPE } from "~/lib/scopes";
 import { formatEasternDateTime } from "~/lib/raid-formatting";
 import { cn } from "~/lib/utils";
 import {
@@ -500,7 +500,7 @@ export function WorldBuffQueueList({
   search?: string;
 }) {
   const { data: session } = useSession();
-  const canManage = !!session?.user?.scopes?.includes(SCOPE.WORLDBUFF_MANAGE);
+  const canManage = can(session?.user, SCOPE.WORLDBUFF_EDIT);
   const { toast } = useToast();
   const utils = api.useUtils();
   const { data, isLoading } = api.worldBuff.getAll.useQuery();

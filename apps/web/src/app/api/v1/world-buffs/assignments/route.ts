@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { logger } from "~/lib/logger";
 import { validateApiToken } from "~/server/api/v1-auth";
-import { SCOPE } from "~/lib/scopes";
+import { can, SCOPE } from "~/lib/scopes";
 import {
   WorldBuffServiceError,
   createAssignment,
@@ -20,7 +20,7 @@ const CreateAssignmentSchema = z.object({
 
 // Mirrors the tRPC router's own auth boundary: listing active assignments is public (any valid
 // token, same as `listActiveAssignments` being a `publicProcedure`), while completed turn-ins
-// require worldbuff:manage (same as `listPastAssignments` being scope-gated).
+// require worldbuff:read (same as `listPastAssignments` being scope-gated).
 export async function GET(request: Request) {
   try {
     const authResult = await validateApiToken(request);
@@ -36,7 +36,7 @@ export async function GET(request: Request) {
       );
     }
 
-    if (state === "past" && !user.scopes.includes(SCOPE.WORLDBUFF_MANAGE)) {
+    if (state === "past" && !can(user, SCOPE.WORLDBUFF_READ)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
     if ("error" in authResult) return authResult.error;
     const { user } = authResult;
 
-    if (!user.scopes.includes(SCOPE.WORLDBUFF_MANAGE)) {
+    if (!can(user, SCOPE.WORLDBUFF_EDIT)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

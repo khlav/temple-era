@@ -53,7 +53,7 @@ export const achievementRouter = createTRPCRouter({
   // Step 1 of the two-step manual admin flow: define a custom award (name, icon, tier,
   // season|all-time scope), no rule attached. Always hidden — see createAchievement's own doc
   // comment — so there's no `hidden` field here for a caller to set.
-  createAchievement: scopedProcedure(SCOPE.ACHIEVEMENT_MANAGE)
+  createAchievement: scopedProcedure(SCOPE.ACHIEVEMENT_EDIT)
     .input(
       z.object({
         name: z.string().trim().min(1).max(128),
@@ -74,7 +74,7 @@ export const achievementRouter = createTRPCRouter({
 
   // Edits a custom achievement in place (name/description/icon/scope/season/tier level). Only
   // custom achievements — rule-based ones live in achievement-definitions.ts and reject here.
-  updateAchievement: scopedProcedure(SCOPE.ACHIEVEMENT_MANAGE)
+  updateAchievement: scopedProcedure(SCOPE.ACHIEVEMENT_EDIT)
     .input(
       z.object({
         achievementId: z.string().uuid(),
@@ -97,7 +97,7 @@ export const achievementRouter = createTRPCRouter({
 
   // Hard-deletes a custom achievement and every award for it — see deleteAchievement's own doc
   // comment for why rule-based achievements reject here instead of silently no-op'ing.
-  deleteAchievement: scopedProcedure(SCOPE.ACHIEVEMENT_MANAGE)
+  deleteAchievement: scopedProcedure(SCOPE.ACHIEVEMENT_EDIT)
     .input(z.object({ achievementId: z.string().uuid() }))
     .mutation(async ({ input }) => {
       try {
@@ -109,7 +109,7 @@ export const achievementRouter = createTRPCRouter({
 
   // Step 2: grant an existing manual (non-rule) tier to a family — repeatable across families
   // over time, each grant its own achievement_award row.
-  grantAchievement: scopedProcedure(SCOPE.ACHIEVEMENT_MANAGE)
+  grantAchievement: scopedProcedure(SCOPE.ACHIEVEMENT_EDIT)
     .input(z.object({ achievementTierId: z.string().uuid(), primaryCharacterId: z.number().int() }))
     .mutation(async ({ ctx, input }) => {
       try {
@@ -134,7 +134,7 @@ export const achievementRouter = createTRPCRouter({
   // Revokes any award (rule- or manually-sourced) — the admin panel's correction tool for a
   // mistaken grant. See revokeAward's own doc comment for why a revoked rule-sourced award isn't
   // durably suppressed.
-  revokeAward: scopedProcedure(SCOPE.ACHIEVEMENT_MANAGE)
+  revokeAward: scopedProcedure(SCOPE.ACHIEVEMENT_EDIT)
     .input(z.object({ achievementAwardId: z.string().uuid() }))
     .mutation(async ({ input }) => {
       try {
@@ -145,18 +145,18 @@ export const achievementRouter = createTRPCRouter({
     }),
 
   // Every achievement/tier/holder in one shot — backs the Manage Achievements catalog table.
-  getAdminCatalog: scopedProcedure(SCOPE.ACHIEVEMENT_MANAGE).query(({ ctx }) =>
+  getAdminCatalog: scopedProcedure(SCOPE.ACHIEVEMENT_READ).query(({ ctx }) =>
     getAdminCatalog(ctx.db),
   ),
 
   // Backs the custom-achievement form's icon picker (sample grid + Randomize) — the ~23,500-name
   // list itself never leaves the server; this hands back only the small random slice requested.
-  getRandomIcons: scopedProcedure(SCOPE.ACHIEVEMENT_MANAGE)
+  getRandomIcons: scopedProcedure(SCOPE.ACHIEVEMENT_READ)
     .input(z.object({ count: z.number().int().min(1).max(50) }))
     .query(({ input }) => getRandomIconNames(input.count)),
 
   // Backs the icon picker's type-ahead dropdown (3+ typed characters, up to 50 matches).
-  searchIcons: scopedProcedure(SCOPE.ACHIEVEMENT_MANAGE)
+  searchIcons: scopedProcedure(SCOPE.ACHIEVEMENT_READ)
     .input(z.object({ q: z.string().trim().min(1).max(64) }))
     .query(({ input }) => searchIconNames(input.q, 50)),
 
@@ -177,7 +177,7 @@ export const achievementRouter = createTRPCRouter({
   // unearned hidden achievements at the query level so their existence never reaches a client
   // that hasn't earned them; a plain protectedProcedure here would let any signed-in guild member
   // read the full secret catalog before earning anything, bypassing that design entirely.
-  listAchievements: scopedProcedure(SCOPE.ACHIEVEMENT_MANAGE).query(() => listAchievements()),
+  listAchievements: scopedProcedure(SCOPE.ACHIEVEMENT_READ).query(() => listAchievements()),
 
   // Always the caller's own family, same privacy boundary as getUnseenAwards/getAllAwards —
   // seenAt, awardedByUserId, and source are private per-account state, so this must not take an

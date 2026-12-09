@@ -181,7 +181,7 @@ export const raid = createTRPCRouter({
     } as Raid;
   }),
 
-  insertRaid: scopedProcedure(SCOPE.RAIDLOG_MANAGE)
+  insertRaid: scopedProcedure(SCOPE.RAIDLOG_EDIT)
     .input(
       z.object({
         name: z.string(),
@@ -259,7 +259,7 @@ export const raid = createTRPCRouter({
       };
     }),
 
-  updateRaid: scopedProcedure(SCOPE.RAIDLOG_MANAGE)
+  updateRaid: scopedProcedure(SCOPE.RAIDLOG_EDIT)
     .input(
       z.object({
         raidId: z.number(),
@@ -325,7 +325,7 @@ export const raid = createTRPCRouter({
       };
     }),
 
-  delete: scopedProcedure(SCOPE.RAIDLOG_MANAGE)
+  delete: scopedProcedure(SCOPE.RAIDLOG_EDIT)
     .input(z.number())
     .mutation(async ({ ctx, input }) => {
       const result = await ctx.db
@@ -338,7 +338,7 @@ export const raid = createTRPCRouter({
       return result;
     }),
 
-  addBenchCharacters: scopedProcedure(SCOPE.RAIDLOG_MANAGE)
+  addBenchCharacters: scopedProcedure(SCOPE.RAIDLOG_EDIT)
     .input(
       z.object({
         raidId: z.number(),

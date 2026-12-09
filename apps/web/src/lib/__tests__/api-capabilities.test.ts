@@ -93,7 +93,7 @@ describe("buildCapabilityReport", () => {
 
   it("marks a write as allowed only when the caller holds its scope", () => {
     const without = buildCapabilityReport([]);
-    const withScope = buildCapabilityReport([SCOPE.ACHIEVEMENT_MANAGE]);
+    const withScope = buildCapabilityReport([SCOPE.ACHIEVEMENT_EDIT]);
     const grant = (r: typeof without) =>
       r.domains.find((d) => d.id === "achievements")!.write.find((w) => w.path.endsWith("/grant"))!;
     expect(grant(without).allowed).toBe(false);

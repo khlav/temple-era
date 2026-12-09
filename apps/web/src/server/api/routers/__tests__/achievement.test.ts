@@ -139,7 +139,7 @@ afterEach(() => {
 });
 
 describe("achievement router: manual-grant scope gating", () => {
-  it("manual-grant: createAchievement rejects a session without achievement:manage", async () => {
+  it("manual-grant: createAchievement rejects a session without achievement:edit", async () => {
     const caller = callerWithScopes([]);
     await expect(
       caller.achievement.createAchievement({
@@ -152,7 +152,7 @@ describe("achievement router: manual-grant scope gating", () => {
     expect(mockCreateAchievement).not.toHaveBeenCalled();
   });
 
-  it("manual-grant: grantAchievement rejects a session without achievement:manage", async () => {
+  it("manual-grant: grantAchievement rejects a session without achievement:edit", async () => {
     const caller = callerWithScopes([]);
     await expect(
       caller.achievement.grantAchievement({ achievementTierId: TIER_ID_1, primaryCharacterId: 1 }),
@@ -160,7 +160,7 @@ describe("achievement router: manual-grant scope gating", () => {
     expect(mockGrantAchievement).not.toHaveBeenCalled();
   });
 
-  it("listAchievements rejects a session without achievement:manage — hidden achievements' names/descriptions/rule configs must not leak to an arbitrary signed-in user", async () => {
+  it("listAchievements rejects a session without achievement:edit — hidden achievements' names/descriptions/rule configs must not leak to an arbitrary signed-in user", async () => {
     const caller = callerWithScopes([]);
     await expect(caller.achievement.listAchievements()).rejects.toMatchObject({
       code: "UNAUTHORIZED",
@@ -168,20 +168,20 @@ describe("achievement router: manual-grant scope gating", () => {
     expect(mockListAchievements).not.toHaveBeenCalled();
   });
 
-  it("listAchievements succeeds for a session with achievement:manage", async () => {
+  it("listAchievements succeeds for a session with achievement:edit", async () => {
     vi.mocked(mockListAchievements).mockResolvedValue([]);
-    const caller = callerWithScopes([SCOPE.ACHIEVEMENT_MANAGE]);
+    const caller = callerWithScopes([SCOPE.ACHIEVEMENT_EDIT]);
     const result = await caller.achievement.listAchievements();
     expect(result).toEqual([]);
     expect(mockListAchievements).toHaveBeenCalled();
   });
 
-  it("manual-grant: createAchievement succeeds for a session with achievement:manage", async () => {
+  it("manual-grant: createAchievement succeeds for a session with achievement:edit", async () => {
     vi.mocked(mockCreateAchievement).mockResolvedValue({
       achievementId: "ach-1",
       achievementTierId: "tier-1",
     });
-    const caller = callerWithScopes([SCOPE.ACHIEVEMENT_MANAGE]);
+    const caller = callerWithScopes([SCOPE.ACHIEVEMENT_EDIT]);
     const result = await caller.achievement.createAchievement({
       name: "Test",
       icon: "trophy",
@@ -199,7 +199,7 @@ describe("achievement router: manual-grant scope gating", () => {
     vi.mocked(mockGrantAchievement)
       .mockResolvedValueOnce({ achievementAwardId: "award-1" })
       .mockResolvedValueOnce({ achievementAwardId: "award-2" });
-    const caller = callerWithScopes([SCOPE.ACHIEVEMENT_MANAGE]);
+    const caller = callerWithScopes([SCOPE.ACHIEVEMENT_EDIT]);
 
     const first = await caller.achievement.grantAchievement({
       achievementTierId: TIER_ID_1,
@@ -214,7 +214,7 @@ describe("achievement router: manual-grant scope gating", () => {
     expect(mockGrantAchievement).toHaveBeenCalledTimes(2);
   });
 
-  it("manual-grant: revokeAward rejects a session without achievement:manage", async () => {
+  it("manual-grant: revokeAward rejects a session without achievement:edit", async () => {
     const caller = callerWithScopes([]);
     await expect(
       caller.achievement.revokeAward({ achievementAwardId: AWARD_ID_1 }),
@@ -222,9 +222,9 @@ describe("achievement router: manual-grant scope gating", () => {
     expect(mockRevokeAward).not.toHaveBeenCalled();
   });
 
-  it("manual-grant: revokeAward succeeds for a session with achievement:manage", async () => {
+  it("manual-grant: revokeAward succeeds for a session with achievement:edit", async () => {
     vi.mocked(mockRevokeAward).mockResolvedValue({ revokedAwardIds: [AWARD_ID_1] });
-    const caller = callerWithScopes([SCOPE.ACHIEVEMENT_MANAGE]);
+    const caller = callerWithScopes([SCOPE.ACHIEVEMENT_EDIT]);
 
     const result = await caller.achievement.revokeAward({ achievementAwardId: AWARD_ID_1 });
 
@@ -234,7 +234,7 @@ describe("achievement router: manual-grant scope gating", () => {
 });
 
 describe("achievement router: getAdminCatalog", () => {
-  it("rejects a session without achievement:manage", async () => {
+  it("rejects a session without achievement:edit", async () => {
     const caller = callerWithScopes([]);
     await expect(caller.achievement.getAdminCatalog()).rejects.toMatchObject({
       code: "UNAUTHORIZED",
@@ -276,7 +276,7 @@ describe("achievement router: getAdminCatalog", () => {
         },
       },
     };
-    const caller = callerWithDb([SCOPE.ACHIEVEMENT_MANAGE], fakeDb);
+    const caller = callerWithDb([SCOPE.ACHIEVEMENT_EDIT], fakeDb);
 
     const result = await caller.achievement.getAdminCatalog();
 
@@ -367,7 +367,7 @@ describe("achievement router: getAdminCatalog", () => {
         },
       },
     };
-    const caller = callerWithDb([SCOPE.ACHIEVEMENT_MANAGE], fakeDb);
+    const caller = callerWithDb([SCOPE.ACHIEVEMENT_EDIT], fakeDb);
 
     const result = await caller.achievement.getAdminCatalog();
 

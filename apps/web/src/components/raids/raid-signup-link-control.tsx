@@ -29,7 +29,7 @@ const ZONE_QUALITY_LABEL: Record<string, string> = {
 };
 
 /**
- * Raid-manager-only control (gated by the caller on RAIDPLAN_MANAGE, same as the badge
+ * Raid-manager-only control (gated by the caller on RAIDPLAN_EDIT, same as the badge
  * this replaces) for viewing and correcting which Raid Helper signup a raid is linked
  * to. Auto-matching weighs timing far more than roster overlap (see
  * raid-signup-link-matching.ts), so it can confidently pick an occurrence whose

@@ -45,7 +45,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 import { useGlobalQuickLauncher } from "~/contexts/global-quick-launcher-context";
-import { SCOPE } from "~/lib/scopes";
+import { can, SCOPE } from "~/lib/scopes";
 import { api } from "~/trpc/react";
 
 const primaryNav = [
@@ -63,32 +63,32 @@ const primaryNav = [
 // the coarse isRaidManager/isAdmin booleans instead would show a link to whoever holds ANY
 // scope bundled into that boolean, not necessarily the one the destination actually checks.
 const managerNav = [
-  { label: "Create raid", href: "/raids/new", icon: FilePlus, requiredScope: SCOPE.RAIDLOG_MANAGE },
+  { label: "Create raid", href: "/raids/new", icon: FilePlus, requiredScope: SCOPE.RAIDLOG_EDIT },
   {
     label: "Raid planner",
     href: "/raid-manager/raid-planner",
     icon: DraftingCompass,
-    requiredScope: SCOPE.RAIDPLAN_MANAGE,
+    requiredScope: SCOPE.RAIDPLAN_EDIT,
   },
   {
     label: "Manage Mains <-> Alts",
     href: "/raid-manager/characters",
     icon: Users,
-    requiredScope: SCOPE.RAIDPLAN_MANAGE,
+    requiredScope: SCOPE.RAIDPLAN_EDIT,
   },
   {
     label: "Refresh WCL log",
     href: "/raid-manager/log-refresh",
     icon: ListRestart,
-    requiredScope: SCOPE.RAIDPLAN_MANAGE,
+    requiredScope: SCOPE.RAIDPLAN_EDIT,
   },
   {
     label: "Link Signups <-> Raids",
     href: "/raid-manager/signups",
     icon: Link2,
-    requiredScope: SCOPE.RAIDPLAN_MANAGE,
+    requiredScope: SCOPE.RAIDPLAN_EDIT,
   },
-  { label: "Scan Softres", href: "/softres", icon: ScanLine, requiredScope: SCOPE.SOFTRES_ACCESS },
+  { label: "Scan Softres", href: "/softres", icon: ScanLine, requiredScope: SCOPE.SOFTRES_READ },
 ];
 
 const achievementsNav = [
@@ -96,7 +96,7 @@ const achievementsNav = [
     label: "Manage achievements",
     href: "/achievements/manage",
     icon: Award,
-    requiredScope: SCOPE.ACHIEVEMENT_MANAGE,
+    requiredScope: SCOPE.ACHIEVEMENT_EDIT,
   },
 ];
 
@@ -105,7 +105,7 @@ const adminNav = [
     label: "User permissions",
     href: "/admin/user-management",
     icon: ShieldCheck,
-    requiredScope: SCOPE.USERPERMISSIONS_MANAGE,
+    requiredScope: SCOPE.USERPERMISSIONS_EDIT,
   },
 ];
 
@@ -132,15 +132,15 @@ export const AppHeader = () => {
 
   const scopes = session?.user?.scopes;
   const visibleManagerNav = useMemo(
-    () => managerNav.filter((item) => scopes?.includes(item.requiredScope) ?? false),
+    () => managerNav.filter((item) => can(scopes, item.requiredScope)),
     [scopes],
   );
   const visibleAchievementsNav = useMemo(
-    () => achievementsNav.filter((item) => scopes?.includes(item.requiredScope) ?? false),
+    () => achievementsNav.filter((item) => can(scopes, item.requiredScope)),
     [scopes],
   );
   const visibleAdminNav = useMemo(
-    () => adminNav.filter((item) => scopes?.includes(item.requiredScope) ?? false),
+    () => adminNav.filter((item) => can(scopes, item.requiredScope)),
     [scopes],
   );
   const utilityLinks = useMemo(

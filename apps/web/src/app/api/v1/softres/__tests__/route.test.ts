@@ -60,7 +60,7 @@ async function post(body: unknown) {
 
 describe("POST /api/v1/softres", () => {
   beforeEach(() => {
-    mockValidate.mockResolvedValue({ user: { id: "u1", scopes: [SCOPE.SOFTRES_ACCESS] } });
+    mockValidate.mockResolvedValue({ user: { id: "u1", scopes: [SCOPE.SOFTRES_READ] } });
     mockThreadUsable.mockResolvedValue(true);
     mockHasPost.mockResolvedValue(false);
     mockEmojiMap.mockResolvedValue(new Map([["Naxxramas", "<:naxx_kelthuzad:5>"]]));
@@ -96,8 +96,8 @@ describe("POST /api/v1/softres", () => {
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
-  it("403s a user without softres:access, exactly like /sr", async () => {
-    mockValidate.mockResolvedValue({ user: { id: "u1", scopes: [SCOPE.RAIDLOG_MANAGE] } });
+  it("403s a user without softres:read, exactly like /sr", async () => {
+    mockValidate.mockResolvedValue({ user: { id: "u1", scopes: [SCOPE.RAIDLOG_EDIT] } });
     const response = await post({ zone: "naxxramas", channelId: SR_CHANNEL });
 
     expect(response.status).toBe(403);

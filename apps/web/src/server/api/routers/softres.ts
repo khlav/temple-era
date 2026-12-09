@@ -74,7 +74,7 @@ export const softres = createTRPCRouter({
    * Get SoftRes links from Discord channels (raid-helper bot only)
    * Enriches links with raid instance and date from SoftRes API
    */
-  getSoftResLinksFromDiscord: scopedProcedure(SCOPE.SOFTRES_ACCESS).query(async () => {
+  getSoftResLinksFromDiscord: scopedProcedure(SCOPE.SOFTRES_READ).query(async () => {
     try {
       const links = await getDiscordSoftResLinks();
 
@@ -110,7 +110,7 @@ export const softres = createTRPCRouter({
    * Get SoftRes raid data and match characters to database
    * Returns enriched data with attendance stats and rule evaluations
    */
-  getSoftResRaidData: scopedProcedure(SCOPE.SOFTRES_ACCESS)
+  getSoftResRaidData: scopedProcedure(SCOPE.SOFTRES_READ)
     .input(z.string().min(1))
     .query(async ({ ctx, input }): Promise<SoftResScanResponse> => {
       const raidId = input;

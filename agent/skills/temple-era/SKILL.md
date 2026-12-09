@@ -275,11 +275,11 @@ Reach for REST for: mutations (create/update/delete plans, raids, templates, ros
 
 | Method | Path | Description |
 |--------|------|-------------|
-| POST | `/achievements` | Create a custom (manual-grant) achievement — always hidden, one tier. `achievement:manage` |
-| POST | `/achievements/{id}/grant` | Grant a custom achievement to a family. `achievement:manage` |
-| GET | `/world-buffs/status` · `/world-buffs/assignments` | World-buff turn-in status / scheduled turn-ins (`?state=past` needs `worldbuff:manage`) |
-| POST · PATCH · DELETE | `/world-buffs/status`, `/world-buffs/assignments` … | Submit / update / remove turn-ins. `worldbuff:manage` |
-| POST | `/softres` | Create an SR (see *SoftRes* below). `softres:access` |
+| POST | `/achievements` | Create a custom (manual-grant) achievement — always hidden, one tier. `achievement:edit` |
+| POST | `/achievements/{id}/grant` | Grant a custom achievement to a family. `achievement:edit` |
+| GET | `/world-buffs/status` · `/world-buffs/assignments` | World-buff turn-in status / scheduled turn-ins (`?state=past` needs `worldbuff:read`) |
+| POST · PATCH · DELETE | `/world-buffs/status`, `/world-buffs/assignments` … | Submit / update / remove turn-ins. `worldbuff:edit` |
+| POST | `/softres` | Create an SR (see *SoftRes* below). `softres:read` |
 
 ### `?include=` — Raid Plan Section Filtering
 

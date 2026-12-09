@@ -14,7 +14,7 @@ export const raidPlanTemplateRouter = createTRPCRouter({
    * Get the default AA template for a specific zone.
    * Used by the raid planner to reset templates to defaults.
    */
-  getByZoneId: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  getByZoneId: scopedProcedure(SCOPE.RAIDPLAN_READ)
     .input(z.object({ zoneId: z.string().min(1).max(64) }))
     .query(async ({ ctx, input }) => {
       const template = await ctx.db
@@ -67,7 +67,7 @@ export const raidPlanTemplateRouter = createTRPCRouter({
   /**
    * Fetch all templates with their encounters, ordered by sortOrder.
    */
-  getAll: scopedProcedure(SCOPE.RAIDPLAN_MANAGE).query(async ({ ctx }) => {
+  getAll: scopedProcedure(SCOPE.RAIDPLAN_READ).query(async ({ ctx }) => {
     const templates = await ctx.db
       .select({
         id: raidPlanTemplates.id,
@@ -139,7 +139,7 @@ export const raidPlanTemplateRouter = createTRPCRouter({
    * Create or update a zone template.
    * Uses onConflictDoUpdate on the zoneId unique index.
    */
-  upsertTemplate: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  upsertTemplate: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         zoneId: z.string().min(1).max(64),
@@ -177,7 +177,7 @@ export const raidPlanTemplateRouter = createTRPCRouter({
   /**
    * Partial update of a template by ID.
    */
-  updateTemplate: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  updateTemplate: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         templateId: z.string().uuid(),
@@ -217,7 +217,7 @@ export const raidPlanTemplateRouter = createTRPCRouter({
   /**
    * Delete a template by ID. FK cascade handles encounters.
    */
-  deleteTemplate: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  deleteTemplate: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(z.object({ templateId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
       await ctx.db.delete(raidPlanTemplates).where(eq(raidPlanTemplates.id, input.templateId));
@@ -229,7 +229,7 @@ export const raidPlanTemplateRouter = createTRPCRouter({
    * Add an encounter to a template.
    * Auto-generates encounterKey (slugified) and computes next sortOrder.
    */
-  addEncounter: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  addEncounter: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         templateId: z.string().uuid(),
@@ -271,7 +271,7 @@ export const raidPlanTemplateRouter = createTRPCRouter({
   /**
    * Update an encounter by ID. Optionally rename (regenerates key) or change sortOrder.
    */
-  updateEncounter: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  updateEncounter: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         encounterId: z.string().uuid(),
@@ -316,7 +316,7 @@ export const raidPlanTemplateRouter = createTRPCRouter({
   /**
    * Delete an encounter by ID.
    */
-  deleteEncounter: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  deleteEncounter: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(z.object({ encounterId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
       await ctx.db
@@ -330,7 +330,7 @@ export const raidPlanTemplateRouter = createTRPCRouter({
    * Bulk reorder encounter groups and encounters together.
    * Updates group sortOrders and encounter sortOrders + groupId assignments in one transaction.
    */
-  reorderEncounterGroups: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  reorderEncounterGroups: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         groups: z.array(
@@ -370,7 +370,7 @@ export const raidPlanTemplateRouter = createTRPCRouter({
   /**
    * Bulk reorder encounters. Wrapped in a transaction.
    */
-  reorderEncounters: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  reorderEncounters: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         encounters: z.array(
@@ -409,7 +409,7 @@ export const raidPlanTemplateRouter = createTRPCRouter({
    * Create an encounter group for a template.
    * Sort order is computed as max across both encounters and groups + 1.
    */
-  createTemplateEncounterGroup: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  createTemplateEncounterGroup: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         templateId: z.string().uuid(),
@@ -451,7 +451,7 @@ export const raidPlanTemplateRouter = createTRPCRouter({
   /**
    * Update a template encounter group's name.
    */
-  updateTemplateEncounterGroup: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  updateTemplateEncounterGroup: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         groupId: z.string().uuid(),
@@ -472,7 +472,7 @@ export const raidPlanTemplateRouter = createTRPCRouter({
    * "promote": set groupId = null on child encounters (keep them as top-level)
    * "deleteChildren": delete all encounters that belong to this group
    */
-  deleteTemplateEncounterGroup: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  deleteTemplateEncounterGroup: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         groupId: z.string().uuid(),

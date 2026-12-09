@@ -7,7 +7,7 @@ import { resolveRaidPlanCanonicalId } from "~/server/services/raid-plan-lookup";
 import { db } from "~/server/db";
 import { raidPlans, raidPlanEncounterAASlots } from "~/server/db/schema";
 import { and, eq, max } from "drizzle-orm";
-import { SCOPE } from "~/lib/scopes";
+import { can, SCOPE } from "~/lib/scopes";
 
 const AASlotAssignRequestSchema = z
   .array(
@@ -26,7 +26,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     if ("error" in authResult) return authResult.error;
     const { user } = authResult;
 
-    if (!user.scopes.includes(SCOPE.RAIDPLAN_MANAGE)) {
+    if (!can(user, SCOPE.RAIDPLAN_EDIT)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

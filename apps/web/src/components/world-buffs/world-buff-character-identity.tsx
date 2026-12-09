@@ -100,7 +100,7 @@ function IdleOnlyTooltipContent({ lastRaidDate }: { lastRaidDate: Date | null })
 }
 
 /** Class icon + character name, with its primary's name (if it's an alt) deemphasized to the
- *  right, and — for worldbuff:manage viewers where a Discord identity resolved — the DM icon
+ *  right, and — for worldbuff:read viewers where a Discord identity resolved — the DM icon
  *  inline right after it. Shared between the queue columns and the scheduled-turn-ins section
  *  so linked characters look identical in both places.
  *

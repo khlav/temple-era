@@ -77,7 +77,7 @@ describe("POST /api/v1/world-buffs/status", () => {
     vi.clearAllMocks();
   });
 
-  it("403s without worldbuff:manage", async () => {
+  it("403s without worldbuff:edit", async () => {
     mockValidateApiToken.mockResolvedValue({ user: { id: "u1", scopes: [] } });
 
     const { POST } = await import("~/app/api/v1/world-buffs/status/route");
@@ -89,7 +89,7 @@ describe("POST /api/v1/world-buffs/status", () => {
 
   it("400s on an invalid item enum", async () => {
     mockValidateApiToken.mockResolvedValue({
-      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_MANAGE] },
+      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_EDIT] },
     });
 
     const { POST } = await import("~/app/api/v1/world-buffs/status/route");
@@ -102,7 +102,7 @@ describe("POST /api/v1/world-buffs/status", () => {
 
   it("400s on a blank character name", async () => {
     mockValidateApiToken.mockResolvedValue({
-      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_MANAGE] },
+      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_EDIT] },
     });
 
     const { POST } = await import("~/app/api/v1/world-buffs/status/route");
@@ -113,7 +113,7 @@ describe("POST /api/v1/world-buffs/status", () => {
 
   it("returns 200 with the upserted status row on success", async () => {
     mockValidateApiToken.mockResolvedValue({
-      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_MANAGE] },
+      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_EDIT] },
     });
     mockSubmitAvailability.mockResolvedValue(mockStatusRow);
 

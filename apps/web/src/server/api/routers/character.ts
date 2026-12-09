@@ -172,7 +172,7 @@ export const character = createTRPCRouter({
       }));
     }),
 
-  getCharactersWithSecondaries: scopedProcedure(SCOPE.RAIDPLAN_MANAGE).query(async ({ ctx }) => {
+  getCharactersWithSecondaries: scopedProcedure(SCOPE.RAIDPLAN_READ).query(async ({ ctx }) => {
     const charactersWithSecondaries = await ctx.db.query.characters.findMany({
       where: eq(characters.isPrimary, true),
       columns: {
@@ -205,7 +205,7 @@ export const character = createTRPCRouter({
     return charactersWithSecondaries || [];
   }),
 
-  updatePrimaryCharacter: scopedProcedure(SCOPE.CHARACTER_MANAGE)
+  updatePrimaryCharacter: scopedProcedure(SCOPE.CHARACTER_EDIT)
     .input(
       z.object({
         primaryCharacterId: z.number(),
@@ -238,7 +238,7 @@ export const character = createTRPCRouter({
       };
     }),
 
-  updateIsIgnored: scopedProcedure(SCOPE.CHARACTER_MANAGE)
+  updateIsIgnored: scopedProcedure(SCOPE.CHARACTER_EDIT)
     .input(
       z.object({
         characterId: z.number(),

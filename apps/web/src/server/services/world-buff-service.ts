@@ -463,7 +463,7 @@ export interface CharacterEnrichment {
   primaryCharacterName: string | null;
   /** Only populated when someone has linked a character from this family (see
    *  `loadCharacterEnrichment`) to their Temple account — most free-text submissions won't
-   *  resolve to anyone. Callers must strip these for non-`worldbuff:manage` viewers. */
+   *  resolve to anyone. Callers must strip these for non-`worldbuff:edit` viewers. */
   discordUserId: string | null;
   discordUsername: string | null;
   /** Computed "gone quiet" signal — deliberately separate from `markedInactiveAt` (a manual

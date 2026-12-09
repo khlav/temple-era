@@ -1859,7 +1859,7 @@ registry.registerPath({
   tags: ["World Buffs"],
   summary: "Submit (create or update) a character's turn-in availability",
   description:
-    "Create-or-update on (characterName, item) — the API equivalent of the site's self-service submission form, for bulk/bot imports. Requires worldbuff:manage. Never touches state: a resubmission of an already-dropped row only updates queueType/notes. Omitting queueType resets it to main (does not preserve the prior value on resubmission).",
+    "Create-or-update on (characterName, item) — the API equivalent of the site's self-service submission form, for bulk/bot imports. Requires worldbuff:edit. Never touches state: a resubmission of an already-dropped row only updates queueType/notes. Omitting queueType resets it to main (does not preserve the prior value on resubmission).",
   security: [{ BearerToken: [] }],
   request: {
     body: {
@@ -1890,7 +1890,7 @@ registry.registerPath({
     },
     400: { description: "Validation error" },
     401: { description: "Invalid or missing API token" },
-    403: { description: "Missing worldbuff:manage scope" },
+    403: { description: "Missing worldbuff:edit scope" },
   },
 });
 
@@ -1901,7 +1901,7 @@ registry.registerPath({
   tags: ["World Buffs"],
   summary: "Set world-buff turn-in state",
   description:
-    "Flips a character×item submission between ready_to_drop and dropped. Requires worldbuff:manage.",
+    "Flips a character×item submission between ready_to_drop and dropped. Requires worldbuff:edit.",
   security: [{ BearerToken: [] }],
   request: {
     params: z.object({ id: z.string().uuid() }),
@@ -1920,7 +1920,7 @@ registry.registerPath({
     },
     400: { description: "Validation error" },
     401: { description: "Invalid or missing API token" },
-    403: { description: "Missing worldbuff:manage scope" },
+    403: { description: "Missing worldbuff:edit scope" },
     404: { description: "Status row not found" },
   },
 });
@@ -1950,7 +1950,7 @@ registry.registerPath({
   tags: ["World Buffs"],
   summary: "List scheduled world-buff turn-ins",
   description:
-    "Active (still ready_to_drop) assignments are visible to any token holder, mirroring the site's own public scheduled-turn-ins view. Completed (?state=past) assignments require worldbuff:manage.",
+    "Active (still ready_to_drop) assignments are visible to any token holder, mirroring the site's own public scheduled-turn-ins view. Completed (?state=past) assignments require worldbuff:read.",
   security: [{ BearerToken: [] }],
   request: {
     query: z.object({
@@ -1967,7 +1967,7 @@ registry.registerPath({
     },
     400: { description: "Invalid state filter" },
     401: { description: "Invalid or missing API token" },
-    403: { description: "Missing worldbuff:manage scope (state=past only)" },
+    403: { description: "Missing worldbuff:read scope (state=past only)" },
   },
 });
 
@@ -1977,7 +1977,7 @@ registry.registerPath({
   operationId: "createWorldBuffAssignment",
   tags: ["World Buffs"],
   summary: "Schedule a world-buff turn-in",
-  description: "Requires worldbuff:manage. The linked status row must not already be dropped.",
+  description: "Requires worldbuff:edit. The linked status row must not already be dropped.",
   security: [{ BearerToken: [] }],
   request: {
     body: {
@@ -1999,7 +1999,7 @@ registry.registerPath({
     },
     400: { description: "Validation error" },
     401: { description: "Invalid or missing API token" },
-    403: { description: "Missing worldbuff:manage scope" },
+    403: { description: "Missing worldbuff:edit scope" },
     404: { description: "Status row not found" },
     409: { description: "Status row is already dropped" },
   },
@@ -2011,7 +2011,7 @@ registry.registerPath({
   operationId: "patchWorldBuffAssignment",
   tags: ["World Buffs"],
   summary: "Reschedule or re-link a world-buff turn-in",
-  description: "Requires worldbuff:manage. Partial update — omitted fields are left unchanged.",
+  description: "Requires worldbuff:edit. Partial update — omitted fields are left unchanged.",
   security: [{ BearerToken: [] }],
   request: {
     params: z.object({ id: z.string().uuid() }),
@@ -2034,7 +2034,7 @@ registry.registerPath({
     },
     400: { description: "Validation error" },
     401: { description: "Invalid or missing API token" },
-    403: { description: "Missing worldbuff:manage scope" },
+    403: { description: "Missing worldbuff:edit scope" },
     404: { description: "Assignment or re-linked status row not found" },
     409: { description: "Re-linked status row is already dropped" },
   },
@@ -2046,7 +2046,7 @@ registry.registerPath({
   operationId: "deleteWorldBuffAssignment",
   tags: ["World Buffs"],
   summary: "Delete a scheduled world-buff turn-in",
-  description: "Requires worldbuff:manage. Hard delete — there is no cancelled/archived state.",
+  description: "Requires worldbuff:edit. Hard delete — there is no cancelled/archived state.",
   security: [{ BearerToken: [] }],
   request: {
     params: z.object({ id: z.string().uuid() }),
@@ -2058,7 +2058,7 @@ registry.registerPath({
     },
     400: { description: "Invalid assignment ID" },
     401: { description: "Invalid or missing API token" },
-    403: { description: "Missing worldbuff:manage scope" },
+    403: { description: "Missing worldbuff:edit scope" },
     404: { description: "Assignment not found" },
   },
 });
@@ -2124,7 +2124,7 @@ registry.registerPath({
   tags: ["Achievements"],
   summary: "Create a custom achievement",
   description:
-    "Defines a custom (manual-grant) achievement with exactly one tier — no rule is attached. Always hidden, regardless of scope/season. Grant it to a family with POST /api/v1/achievements/{id}/grant. Requires achievement:manage.",
+    "Defines a custom (manual-grant) achievement with exactly one tier — no rule is attached. Always hidden, regardless of scope/season. Grant it to a family with POST /api/v1/achievements/{id}/grant. Requires achievement:edit.",
   security: [{ BearerToken: [] }],
   request: {
     body: { content: { "application/json": { schema: CreateAchievementSchema } } },
@@ -2139,7 +2139,7 @@ registry.registerPath({
         "Validation error, unknown icon name, or seasonId missing/not found for scope 'season'",
     },
     401: { description: "Invalid or missing API token" },
-    403: { description: "Missing achievement:manage scope" },
+    403: { description: "Missing achievement:edit scope" },
   },
 });
 
@@ -2150,7 +2150,7 @@ registry.registerPath({
   tags: ["Achievements"],
   summary: "Grant a custom achievement to a family",
   description:
-    "Grants the achievement's single tier to a family, identified by its primary character ID. Repeatable across families over time — each grant is its own permanent award. Only custom (manual-grant) achievements can be granted this way; rule-based achievements are managed by the evaluation engine. Requires achievement:manage.",
+    "Grants the achievement's single tier to a family, identified by its primary character ID. Repeatable across families over time — each grant is its own permanent award. Only custom (manual-grant) achievements can be granted this way; rule-based achievements are managed by the evaluation engine. Requires achievement:edit.",
   security: [{ BearerToken: [] }],
   request: {
     params: z.object({
@@ -2168,7 +2168,7 @@ registry.registerPath({
         "Invalid achievement ID, validation error, or achievement is not a custom achievement",
     },
     401: { description: "Invalid or missing API token" },
-    403: { description: "Missing achievement:manage scope" },
+    403: { description: "Missing achievement:edit scope" },
     404: { description: "Achievement not found" },
     409: { description: "This family has already been awarded this achievement" },
   },

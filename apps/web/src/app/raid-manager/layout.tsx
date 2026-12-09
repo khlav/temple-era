@@ -4,7 +4,7 @@ import { auth } from "~/server/auth";
 import { type Metadata } from "next";
 import { createCaller } from "~/server/api/root";
 import { createTRPCContext } from "~/server/api/trpc";
-import { SCOPE } from "~/lib/scopes";
+import { can, SCOPE } from "~/lib/scopes";
 import { RAID_PLAN_ID_SEGMENT_PATTERN } from "~/lib/raid-plan-id";
 
 export const metadata: Metadata = {
@@ -21,7 +21,7 @@ export default async function RaidManagerLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   const session = await auth();
 
-  if (!session?.user?.scopes?.includes(SCOPE.RAIDPLAN_MANAGE)) {
+  if (!can(session?.user, SCOPE.RAIDPLAN_EDIT)) {
     // [AGENT_NOTE]: This layout uses a hard-coded path and regex to detect raid plan IDs
     // because layouts do not receive route params for nested dynamic segments.
     // If the path `/raid-manager/raid-planner/` changes, this logic must be updated.

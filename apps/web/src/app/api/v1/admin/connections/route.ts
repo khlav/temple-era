@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { logger } from "~/lib/logger";
-import { SCOPE } from "~/lib/scopes";
+import { can, SCOPE } from "~/lib/scopes";
 import { validateApiToken } from "~/server/api/v1-auth";
 import { killIdleConnections } from "~/server/db/kill-idle-connections";
 
@@ -12,7 +12,7 @@ import { killIdleConnections } from "~/server/db/kill-idle-connections";
  * exists for the gap between deploys, when idle backends accumulate with nothing
  * to reap them.
  *
- * Gated on `userpermissions:manage` — the closest existing scope to an operator
+ * Gated on `userpermissions:edit` — the closest existing scope to an operator
  * grant. There is no dedicated ops scope, and adding one means a Postgres enum
  * migration, which is not worth it for a single endpoint.
  */
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     if ("error" in authResult) return authResult.error;
     const { user } = authResult;
 
-    if (!user.scopes.includes(SCOPE.USERPERMISSIONS_MANAGE)) {
+    if (!can(user, SCOPE.USERPERMISSIONS_EDIT)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

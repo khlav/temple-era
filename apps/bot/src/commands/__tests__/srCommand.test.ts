@@ -95,7 +95,7 @@ describe("handleSrCommand", () => {
     expect(deferArg.flags).toBeDefined();
   });
 
-  it("denies a user without softres:access", async () => {
+  it("denies a user without softres:read", async () => {
     mockCheckUserPermissions.mockResolvedValue({
       success: true,
       hasAccount: true,

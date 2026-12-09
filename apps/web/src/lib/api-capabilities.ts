@@ -5,7 +5,7 @@
 // This is hand-maintained, so capabilities.test.ts checks it against the real thing: every table in
 // the Drizzle schema belongs to exactly one domain, every REST path exists in the spec, every
 // GraphQL field exists in the schema, and every SQL table is really granted in a migration.
-import { SCOPE, type Scope } from "~/lib/scopes";
+import { can, SCOPE, type Scope } from "~/lib/scopes";
 
 export interface CapabilityWrite {
   method: "POST" | "PUT" | "PATCH" | "DELETE";
@@ -60,8 +60,8 @@ export const CAPABILITY_DOMAINS: CapabilityDomain[] = [
       sql: ["public.character"],
     },
     write: [
-      { method: "DELETE", path: "/api/v1/characters/{id}/primary", scope: SCOPE.CHARACTER_MANAGE },
-      { method: "PUT", path: "/api/v1/characters/{id}/secondaries", scope: SCOPE.CHARACTER_MANAGE },
+      { method: "DELETE", path: "/api/v1/characters/{id}/primary", scope: SCOPE.CHARACTER_EDIT },
+      { method: "PUT", path: "/api/v1/characters/{id}/secondaries", scope: SCOPE.CHARACTER_EDIT },
     ],
   },
   {
@@ -85,9 +85,9 @@ export const CAPABILITY_DOMAINS: CapabilityDomain[] = [
       ],
     },
     write: [
-      { method: "POST", path: "/api/v1/raids", scope: SCOPE.RAIDLOG_MANAGE },
-      { method: "PATCH", path: "/api/v1/raids/{id}", scope: SCOPE.RAIDLOG_MANAGE },
-      { method: "PUT", path: "/api/v1/raids/{id}/bench", scope: SCOPE.RAIDLOG_MANAGE },
+      { method: "POST", path: "/api/v1/raids", scope: SCOPE.RAIDLOG_EDIT },
+      { method: "PATCH", path: "/api/v1/raids/{id}", scope: SCOPE.RAIDLOG_EDIT },
+      { method: "PUT", path: "/api/v1/raids/{id}/bench", scope: SCOPE.RAIDLOG_EDIT },
     ],
   },
   {
@@ -107,8 +107,8 @@ export const CAPABILITY_DOMAINS: CapabilityDomain[] = [
       ],
     },
     write: [
-      { method: "POST", path: "/api/v1/achievements", scope: SCOPE.ACHIEVEMENT_MANAGE },
-      { method: "POST", path: "/api/v1/achievements/{id}/grant", scope: SCOPE.ACHIEVEMENT_MANAGE },
+      { method: "POST", path: "/api/v1/achievements", scope: SCOPE.ACHIEVEMENT_EDIT },
+      { method: "POST", path: "/api/v1/achievements/{id}/grant", scope: SCOPE.ACHIEVEMENT_EDIT },
     ],
     notes:
       "Awards belong to a character's primary, so a secondary's achievements are its primary's. " +
@@ -165,8 +165,8 @@ export const CAPABILITY_DOMAINS: CapabilityDomain[] = [
       ],
     },
     write: [
-      { method: "POST", path: "/api/v1/raid-plans", scope: SCOPE.RAIDPLAN_MANAGE },
-      { method: "PATCH", path: "/api/v1/raid-plans/{id}", scope: SCOPE.RAIDPLAN_MANAGE },
+      { method: "POST", path: "/api/v1/raid-plans", scope: SCOPE.RAIDPLAN_EDIT },
+      { method: "PATCH", path: "/api/v1/raid-plans/{id}", scope: SCOPE.RAIDPLAN_EDIT },
     ],
     notes: "raid_plan_presence is live editor presence and is not reportable.",
   },
@@ -181,10 +181,10 @@ export const CAPABILITY_DOMAINS: CapabilityDomain[] = [
       sql: [],
     },
     write: [
-      { method: "POST", path: "/api/v1/world-buffs/status", scope: SCOPE.WORLDBUFF_MANAGE },
-      { method: "POST", path: "/api/v1/world-buffs/assignments", scope: SCOPE.WORLDBUFF_MANAGE },
+      { method: "POST", path: "/api/v1/world-buffs/status", scope: SCOPE.WORLDBUFF_EDIT },
+      { method: "POST", path: "/api/v1/world-buffs/assignments", scope: SCOPE.WORLDBUFF_EDIT },
     ],
-    notes: "Past turn-ins (`?state=past`) need worldbuff:manage. Not granted to the SQL role.",
+    notes: "Past turn-ins (`?state=past`) need worldbuff:read. Not granted to the SQL role.",
   },
   {
     id: "signup-history",
@@ -221,7 +221,7 @@ export const CAPABILITY_DOMAINS: CapabilityDomain[] = [
       "Soft-reserve data lives at softres.it and is fetched live; Temple stores no reserve history.",
     tables: [],
     read: { rest: [], graphql: [], sql: [] },
-    write: [{ method: "POST", path: "/api/v1/softres", scope: SCOPE.SOFTRES_ACCESS }],
+    write: [{ method: "POST", path: "/api/v1/softres", scope: SCOPE.SOFTRES_READ }],
   },
   {
     id: "users-and-access",
@@ -288,7 +288,7 @@ export function buildCapabilityReport(scopes: Scope[]): CapabilityReport {
         read: domain.read,
         write: domain.write.map((w) => ({
           ...w,
-          allowed: w.scope === null || scopes.includes(w.scope),
+          allowed: w.scope === null || can(scopes, w.scope),
         })),
         notes: domain.notes ?? null,
       };

@@ -10,7 +10,7 @@ export const CheckPermissionsResponseSchema = z.object({
   hasAccount: z.boolean(),
   /**
    * Legacy. Derived from "user holds ANY raid-manager-ish scope", which is BROADER than the
-   * `raidlog:manage` gate the write routes enforce — a user with only `character:manage` reads
+   * `raidlog:edit` gate the write routes enforce — a user with only `character:edit` reads
    * as `isRaidManager: true` here and is then rejected by create-raid. Read `scopes` instead.
    * Removing this field is a cross-repo breaking change; see
    * docs/followups/legacy-access-booleans-cleanup.md.

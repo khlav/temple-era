@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { logger } from "~/lib/logger";
 import { validateApiToken } from "~/server/api/v1-auth";
-import { SCOPE } from "~/lib/scopes";
+import { can, SCOPE } from "~/lib/scopes";
 import { WORLD_BUFF_ITEMS } from "~/lib/world-buffs";
 import { getMatrix, submitAvailability } from "~/server/services/world-buff-service";
 import { serializeStatus } from "./_helpers";
@@ -29,7 +29,7 @@ export async function GET(request: Request) {
 }
 
 // Create-or-update (upsert) on (characterName, item) — the API equivalent of the site's
-// self-service submission form. Gated behind worldbuff:manage, unlike the web form (any
+// self-service submission form. Gated behind worldbuff:edit, unlike the web form (any
 // logged-in user can submit for themselves there): this path is for bulk/bot imports on
 // someone else's behalf, which needs the same permission level as scheduling.
 //
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     if ("error" in authResult) return authResult.error;
     const { user } = authResult;
 
-    if (!user.scopes.includes(SCOPE.WORLDBUFF_MANAGE)) {
+    if (!can(user, SCOPE.WORLDBUFF_EDIT)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
