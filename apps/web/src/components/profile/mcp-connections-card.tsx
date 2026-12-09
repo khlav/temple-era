@@ -67,9 +67,11 @@ export function McpConnectionsCard() {
         {canConnect ? (
           <div className="flex flex-col gap-2 pb-3 text-sm">
             <p className="text-muted-foreground">
-              {connections.length ? "Connect another" : "No apps connected yet. Connect"} an AI app
-              (Claude, or any MCP client) by adding this URL as a custom connector in that app. It
-              sends you here to sign in and choose what it may read or edit.
+              {connections.length
+                ? "To connect another AI app"
+                : "No apps connected yet. To connect an AI app"}{" "}
+              (Claude, or any MCP client), add this URL as a custom connector in that app. It sends
+              you here to sign in and choose what it may read or edit.
             </p>
             {mcpUrl ? (
               <div className="flex items-center gap-2">
