@@ -226,7 +226,8 @@ Raid managers and admins can connect an AI app that speaks MCP (Claude, for exam
 **None**, **Read** or **Edit** for each area. It can never do more than the person who connected it, and
 public data is always included. The page says whether Temple could verify who publishes the app. It can
 search characters and raids, read attendance, raids, raid plans, world buffs and (for admins) roles, and, if
-allowed Edit, refresh a raid log or set a character's alts. Connected apps are listed on the **Profile**
+allowed Edit, refresh a raid log or set a character's alts. A connection allowed to read both raid plans and
+achievements can also run read-only SQL over the same reporting tables Templar uses. Connected apps are listed on the **Profile**
 page with what each did recently, and each can be disconnected there.
 
 ### Attendance: cancelled raids count for everyone

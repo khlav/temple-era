@@ -608,6 +608,17 @@ on top of the NextAuth Discord login. Nothing about the site's own login changes
   stays small with no cron. Not granted to the `templar` SQL role.
 - Users list and disconnect their own connections, with each one's five latest calls, on the
   profile page (`profile.listMcpConnections` / `revokeMcpConnection`).
+- **`query_sql`** (`~/server/mcp/sql-tool.ts`) is the one tool that is not a tRPC procedure: ad hoc
+  read-only SQL, run as the `mcp_reports` login role (`drizzle/0012`), a member of
+  `reports_readonly` only. So **the database decides what it can see**: the same explicit allow-list
+  as Templar's SQL (see "Read-only SQL access"); anything else answers "permission denied". On top:
+  a READ ONLY transaction locked by an initial SELECT, one statement per call, 10s timeout (also set
+  on the role), 200 rows via a cursor. That allow-list includes private raid plans and hidden
+  achievements, so the tool needs **both** `raidplan:read` and `achievement:read`
+  (`SQL_TOOL_SCOPES`), and it is offered only when `DATABASE_REPORTS_URL` is set. Setting it up per
+  environment: give `mcp_reports` a password out-of-band (as for `templar`), then put its connection
+  string in Doppler as `DATABASE_REPORTS_URL`. **A table granted to `reports_readonly` becomes
+  queryable here too.**
 - `/mcp` answers CORS (`~/server/mcp/cors.ts`, any origin, no credentials: auth is a bearer token)
   and exposes `WWW-Authenticate` so browser clients can find the authorization server.
 
@@ -762,7 +773,8 @@ A read-only GraphQL API at `GET|POST /api/v2/graphql`. Uses Pothos (code-first s
 
 ## Read-only SQL access
 
-The `templar` login role (member of `reports_readonly`, migrations `0029`/`0030`) can `SELECT` an explicit
+The `templar` login role, and since `0012` the `mcp_reports` login role behind MCP's `query_sql`
+(both members of `reports_readonly`, migrations `0029`/`0030`), can `SELECT` an explicit
 allow-list of tables — raids, attendance, recipes, raid plans, and (since `0051`) `achievement`,
 `achievement_tier`, `achievement_award` and `season`. There is deliberately no `ALTER DEFAULT PRIVILEGES`, so a
 new table is invisible to it until a migration grants it. The `auth_*` and access-control tables are never

@@ -12,6 +12,8 @@ export const env = createEnv({
     AUTH_DISCORD_SECRET: z.string(),
     DATABASE_URL: z.string().url(),
     DATABASE_MIGRATION_URL: z.string().url().optional(),
+    // Connects as the mcp_reports role (drizzle/0012) for the MCP query_sql tool; unset = no tool.
+    DATABASE_REPORTS_URL: z.string().url().optional(),
 
     WCL_CLIENT_ID: z.string(),
     WCL_CLIENT_SECRET: z.string(),
@@ -87,6 +89,7 @@ export const env = createEnv({
     AUTH_DISCORD_SECRET: process.env.AUTH_DISCORD_SECRET,
     DATABASE_URL: process.env.DATABASE_URL,
     DATABASE_MIGRATION_URL: process.env.DATABASE_MIGRATION_URL,
+    DATABASE_REPORTS_URL: process.env.DATABASE_REPORTS_URL,
 
     WCL_CLIENT_ID: process.env.WCL_CLIENT_ID,
     WCL_CLIENT_SECRET: process.env.WCL_CLIENT_SECRET,

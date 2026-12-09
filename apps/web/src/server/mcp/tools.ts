@@ -3,6 +3,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { SCOPE, SCOPE_RESOURCES, can, type Scope } from "~/lib/scopes";
 import type { OfferedLevels, ResourceLevel } from "~/lib/mcp-scopes";
 import type { createCaller } from "~/server/api/root";
+import { QUERY_SQL_DESCRIPTION, canQuerySql, runReadOnlySql } from "~/server/mcp/sql-tool";
 
 /*
  * The MCP server's tools (TEMPLE-173). Each one is a thin wrapper over an existing tRPC procedure,
@@ -210,6 +211,8 @@ export const MCP_INSTRUCTIONS = [
   "- You only see the tools this connection was allowed. If a needed tool is missing, the user can",
   "  reconnect and grant more on temple-era.com, up to what their own role allows.",
   "- Tools marked destructive change live guild data. Confirm with the user before calling one.",
+  "- If offered, query_sql answers reporting questions the other tools cannot, read-only. Prefer the",
+  "  dedicated tools when one fits.",
 ].join("\n");
 
 /**
@@ -254,6 +257,33 @@ export function registerMcpTools(
   caller: Caller,
   audit: (record: ToolCallRecord) => Promise<void> = async () => {},
 ) {
+  // Every call, whatever the tool, is timed, audited, and turned into an MCP result.
+  const audited =
+    (name: string, run: (args: never) => Promise<unknown>) => async (args: unknown) => {
+      const started = Date.now();
+      try {
+        const result = await run(args as never);
+        await audit({
+          tool: name,
+          arguments: args,
+          ok: true,
+          error: null,
+          durationMs: Date.now() - started,
+        });
+        return { content: [{ type: "text" as const, text: asText(result) }] };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Tool failed";
+        await audit({
+          tool: name,
+          arguments: args,
+          ok: false,
+          error: message,
+          durationMs: Date.now() - started,
+        });
+        return { content: [{ type: "text" as const, text: message }], isError: true };
+      }
+    };
+
   for (const t of toolsFor(scopes)) {
     server.registerTool(
       t.name,
@@ -267,30 +297,21 @@ export function registerMcpTools(
           openWorldHint: false,
         },
       },
-      async (args: unknown) => {
-        const started = Date.now();
-        try {
-          const result = await t.run(caller, args as never);
-          await audit({
-            tool: t.name,
-            arguments: args,
-            ok: true,
-            error: null,
-            durationMs: Date.now() - started,
-          });
-          return { content: [{ type: "text" as const, text: asText(result) }] };
-        } catch (error) {
-          const message = error instanceof Error ? error.message : "Tool failed";
-          await audit({
-            tool: t.name,
-            arguments: args,
-            ok: false,
-            error: message,
-            durationMs: Date.now() - started,
-          });
-          return { content: [{ type: "text" as const, text: message }], isError: true };
-        }
+      audited(t.name, (args) => t.run(caller, args)),
+    );
+  }
+
+  // Not a tRPC procedure: the database role is the gate (sql-tool.ts).
+  if (canQuerySql(scopes)) {
+    server.registerTool(
+      "query_sql",
+      {
+        title: "Query reporting tables (SQL)",
+        description: QUERY_SQL_DESCRIPTION,
+        inputSchema: z.object({ sql: z.string().min(1).describe("One SELECT statement") }),
+        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
       },
+      audited("query_sql", ({ sql }: { sql: string }) => runReadOnlySql(sql)),
     );
   }
 }
