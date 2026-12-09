@@ -41,7 +41,8 @@ export const MCP_TOOLS: readonly McpTool[] = [
   tool({
     name: "search",
     title: "Search",
-    description: "Search Temple's characters and raids by name.",
+    description:
+      "Find characters and raids by name (accents and case ignored). Start here to turn a name into the characterId or raidId other tools need.",
     scope: SCOPE.PUBLIC_READ,
     procedure: "search.global",
     readOnly: true,
@@ -51,7 +52,8 @@ export const MCP_TOOLS: readonly McpTool[] = [
   tool({
     name: "get_character",
     title: "Get character",
-    description: "A character's details: server, class, and its primary/secondary family.",
+    description:
+      "A character's details: server, class, and its family. A family is one primary (main) character and its secondaries (alts); attendance and achievements belong to the primary.",
     scope: SCOPE.PUBLIC_READ,
     procedure: "character.getCharacterById",
     readOnly: true,
@@ -62,7 +64,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
     name: "get_character_attendance",
     title: "Get character attendance",
     description:
-      "A primary character's raid attendance over the last 6 completed lockout weeks, as used for loot eligibility.",
+      "A primary character's raid attendance over the last 6 completed lockout weeks (Tuesday reset), counting the whole family, as used for loot eligibility. Pass the primary's id: for an alt, look up its primary with get_character first.",
     scope: SCOPE.PUBLIC_READ,
     procedure: "character.getPrimaryRaidAttendanceL6LockoutWk",
     readOnly: true,
@@ -73,7 +75,8 @@ export const MCP_TOOLS: readonly McpTool[] = [
   tool({
     name: "list_raids",
     title: "List raids",
-    description: "Recent raids, newest first.",
+    description:
+      "Recent raids, newest first, each with its raidId (for get_raid) and Warcraft Logs report codes (for refresh_raid_log).",
     scope: SCOPE.PUBLIC_READ,
     procedure: "raid.getRaids",
     readOnly: true,
@@ -117,7 +120,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   tool({
     name: "list_raid_plans",
     title: "List raid plans",
-    description: "Recent raid plans, including private ones.",
+    description: "Recent raid plans, including private ones, with the planId for get_raid_plan.",
     scope: SCOPE.RAIDPLAN_READ,
     procedure: "raidPlan.getPastPlans",
     readOnly: true,
@@ -171,7 +174,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
     name: "refresh_raid_log",
     title: "Refresh raid log",
     description:
-      "Re-import a Warcraft Logs report into Temple, updating its attendees. Use after a log was re-uploaded or extended.",
+      "Re-import a Warcraft Logs report into Temple, updating its attendees and so everyone's attendance. Use after a log was re-uploaded or extended. Changes live data: confirm with the user first.",
     scope: SCOPE.RAIDLOG_EDIT,
     procedure: "raidLog.refreshRaidLogByRaidLogId",
     readOnly: false,
@@ -182,7 +185,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
     name: "set_character_family",
     title: "Set character family",
     description:
-      "Make a character the primary of a family and set its secondaries (alts). Replaces the existing secondaries.",
+      "Make a character the primary of a family and set its secondaries (alts). Replaces the existing secondaries, so include any you want to keep (read them with get_character first). Changes live data: confirm with the user first.",
     scope: SCOPE.CHARACTER_EDIT,
     procedure: "character.updatePrimaryCharacter",
     readOnly: false,
@@ -193,6 +196,21 @@ export const MCP_TOOLS: readonly McpTool[] = [
     run: (caller, args) => caller.character.updatePrimaryCharacter(args),
   }),
 ];
+
+/** What an agent is told when it connects (the MCP initialize response's `instructions`). */
+export const MCP_INSTRUCTIONS = [
+  "Temple is a Horde guild in World of Warcraft Classic (Ashkandi). These tools read and manage its",
+  "data on temple-era.com: raids, attendance, characters, raid plans, world buffs, achievements.",
+  "",
+  "- Ids come from search (characters, raids), list_raids, list_raid_plans and list_scheduled_raids.",
+  "  Look a name up with search rather than guessing an id.",
+  "- Characters form families: one primary (main) and its secondaries (alts). Attendance and",
+  "  achievements belong to the primary.",
+  "- Attendance counts the last 6 completed lockout weeks, resetting Tuesdays.",
+  "- You only see the tools this connection was allowed. If a needed tool is missing, the user can",
+  "  reconnect and grant more on temple-era.com, up to what their own role allows.",
+  "- Tools marked destructive change live guild data. Confirm with the user before calling one.",
+].join("\n");
 
 /**
  * Per resource, the highest level any tool needs. The consent page offers nothing above it, so a

@@ -5,7 +5,7 @@ import { MCP_CONNECT_SCOPE, effectiveConnectionScopes } from "~/lib/mcp-scopes";
 import { createDiscordRouteCaller } from "~/server/api/discord-trpc-caller";
 import { recordToolCall, verifyAccessToken } from "~/server/oauth/oauth-service";
 import { resolveUserAccess } from "~/server/services/access-service";
-import { registerMcpTools } from "~/server/mcp/tools";
+import { MCP_INSTRUCTIONS, registerMcpTools } from "~/server/mcp/tools";
 
 /*
  * The /mcp endpoint (TEMPLE-173): stateless Streamable HTTP, one McpServer per request, built for
@@ -70,10 +70,7 @@ export function buildMcpServer(authInfo: AuthInfo | undefined): McpServer {
   const server = new McpServer(
     { name: "temple-era", version: "1.0.0" },
     {
-      instructions:
-        "Temple is a World of Warcraft Classic guild. These tools read and manage its raids, " +
-        "attendance, characters, raid plans, world buffs and achievements on temple-era.com. " +
-        "The tools offered depend on what the user allowed this connection to do.",
+      instructions: MCP_INSTRUCTIONS,
     },
   );
   const extra = authInfo?.extra as McpAuthExtra | undefined;
