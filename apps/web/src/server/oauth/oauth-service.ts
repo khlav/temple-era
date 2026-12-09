@@ -222,9 +222,13 @@ export async function exchangeAuthorizationCode(input: {
     .limit(1);
   const verdict = row ? await judgeCode(row, input) : null;
 
+  // A rejected exchange (wrong verifier, redirect_uri, ...) leaves a live code unspent, so the
+  // client's corrected retry is not mistaken for a replay. That gives nothing away: the verifier is
+  // 256 bits and only its hash is stored, and the code still expires in minutes.
+  if (verdict && "error" in verdict && row && !row.consumedAt) return verdict;
+
   // Spending the code and issuing its tokens commit together: if issuing fails the code is still
-  // unspent, rather than burnt with nothing to show for it. A rejected exchange (wrong verifier,
-  // redirect_uri, ...) returns normally, so the code stays spent.
+  // unspent, rather than burnt with nothing to show for it.
   const outcome = await db.transaction(async (tx) => {
     const [spent] = await tx
       .update(oauthAuthorizationCodes)
@@ -237,8 +241,7 @@ export async function exchangeAuthorizationCode(input: {
         ),
       )
       .returning({ connectionId: oauthAuthorizationCodes.connectionId });
-    if (!spent || !verdict) return null;
-    if ("error" in verdict) return verdict;
+    if (!spent || !verdict || "error" in verdict) return null;
     return issueTokens(verdict.id, verdict.scopes, tx);
   });
 
