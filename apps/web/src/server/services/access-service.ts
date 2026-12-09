@@ -3,7 +3,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "~/server/db";
 import { env } from "~/env";
 import { logger } from "~/lib/logger";
-import { SCOPE, SCOPES } from "~/lib/scopes";
+import { SCOPE, SCOPES, expandScopes } from "~/lib/scopes";
 import { accounts, users } from "~/server/db/models/auth-schema";
 import {
   discordPendingRoleGrants,
@@ -17,19 +17,20 @@ import {
 // check-permissions/route.ts, discord-trpc-caller.ts, config.ts session callback) keeps
 // working unchanged while the source of truth moves to user_role/role underneath.
 export const LEGACY_RAID_MANAGER_SCOPES: Scope[] = [
-  SCOPE.RAIDLOG_MANAGE,
-  SCOPE.RAIDPLAN_MANAGE,
-  SCOPE.CHARACTER_MANAGE,
-  SCOPE.SOFTRES_ACCESS,
+  SCOPE.RAIDLOG_EDIT,
+  SCOPE.RAIDPLAN_EDIT,
+  SCOPE.CHARACTER_EDIT,
+  SCOPE.SOFTRES_READ,
   SCOPE.TEMPLAR_ACCESS,
   SCOPE.API_TOKEN_ACCESS,
 ];
-export const LEGACY_ADMIN_SCOPES: Scope[] = [SCOPE.USERPERMISSIONS_MANAGE];
+export const LEGACY_ADMIN_SCOPES: Scope[] = [SCOPE.USERPERMISSIONS_EDIT];
 
-// Scopes granted to every authenticated user regardless of assigned roles. Empty today —
-// this is where a capability goes when it graduates from role-gated to available-to-everyone
-// (e.g. templar:access opening up), as a one-line change rather than a data migration.
-export const DEFAULT_MEMBER_SCOPES: Scope[] = [];
+// Scopes granted to every authenticated user regardless of assigned roles. This is where a
+// capability goes when it graduates from role-gated to available-to-everyone, as a one-line
+// change rather than a data migration. `public:read` names what anyone can already see on the
+// site (logged-out visitors included), so a token can carry it as an explicit scope (TEMPLE-174).
+export const DEFAULT_MEMBER_SCOPES: Scope[] = [SCOPE.PUBLIC_READ];
 
 export interface UserAccess {
   scopes: Scope[];
@@ -83,7 +84,11 @@ const userAccessTagFor = (userId: string) => `${USER_ACCESS_TAG}:${userId}`;
 // Two tags: the shared one, expired by role writes (which can touch many users), and a per-user
 // one, expired when that user signs in.
 function getCachedUserAccessFacts(userId: string) {
-  return unstable_cache(() => loadUserAccessFacts(userId), ["user-access", userId], {
+  // The key's version suffix changes whenever the cached shape or vocabulary does, so a deploy
+  // never reads entries an older build wrote. v2 (TEMPLE-174): entries written before the scope
+  // rename hold the old `<resource>:manage` names, which this build no longer recognises — reading them would
+  // strip access for up to the 15-minute fallback after the migration.
+  return unstable_cache(() => loadUserAccessFacts(userId), ["user-access-v2", userId], {
     tags: [USER_ACCESS_TAG, userAccessTagFor(userId)],
     revalidate: USER_ACCESS_REVALIDATE_SECONDS,
   })();
@@ -114,7 +119,7 @@ export function invalidateUserAccessCacheForUser(userId: string): void {
 }
 
 /**
- * Resolves a user's effective scopes (role-derived + default) and the backward-compatible
+ * Resolves a user's effective scopes (role-derived + default, implied scopes expanded) and the backward-compatible
  * isRaidManager/isAdmin booleans derived from them. Single chokepoint for every consumer that
  * used to read isRaidManager/isAdmin directly off the auth_user row.
  */
@@ -129,10 +134,14 @@ export async function resolveUserAccess(userId: string): Promise<UserAccess> {
     scopeSet.add(scope as Scope);
   }
 
+  // Roles store only the level they grant; expanding here (edit → read) means every consumer of
+  // `scopes` — sessions, v1 tokens, the bot's check-permissions, MCP — sees the full set.
+  const scopes = expandScopes(Array.from(scopeSet));
+
   return {
-    scopes: Array.from(scopeSet),
+    scopes,
     isSuperadmin,
-    ...deriveLegacyFlags(scopeSet),
+    ...deriveLegacyFlags(new Set(scopes)),
   };
 }
 

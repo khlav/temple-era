@@ -25,12 +25,12 @@ describe("buildEndpointIndex", () => {
   it("marks token-gated routes and reads the required scope out of the description", () => {
     const create = index.find((e) => e.method === "POST" && e.path === "/api/v1/achievements");
     expect(create).toMatchObject({ auth: "token", inSpec: true });
-    expect(create?.scopes).toContain("achievement:manage");
+    expect(create?.scopes).toContain("achievement:edit");
   });
 
   it("marks the off-spec routes as such", () => {
     const softres = index.find((e) => e.path === "/api/v1/softres");
-    expect(softres).toMatchObject({ inSpec: false, scopes: ["softres:access"] });
+    expect(softres).toMatchObject({ inSpec: false, scopes: ["softres:read"] });
   });
 });
 

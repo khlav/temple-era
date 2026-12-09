@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { logger } from "~/lib/logger";
 import { validateApiToken } from "~/server/api/v1-auth";
 import { GrantCustomAchievementSchema } from "~/lib/openapi-registry";
-import { SCOPE } from "~/lib/scopes";
+import { can, SCOPE } from "~/lib/scopes";
 import {
   AchievementServiceError,
   grantCustomAchievement,
@@ -19,7 +19,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if ("error" in authResult) return authResult.error;
     const { user } = authResult;
 
-    if (!user.scopes.includes(SCOPE.ACHIEVEMENT_MANAGE)) {
+    if (!can(user, SCOPE.ACHIEVEMENT_EDIT)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

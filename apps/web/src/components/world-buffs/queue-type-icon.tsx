@@ -33,7 +33,7 @@ export function NotesIndicator({ notes }: { notes: string }) {
   );
 }
 
-/** Discord-brand icon, shown only to worldbuff:manage viewers when the submission resolves to a
+/** Discord-brand icon, shown only to worldbuff:read viewers when the submission resolves to a
  *  known Discord identity (see `loadCharacterEnrichment` in world-buff-service.ts — most
  *  free-text submissions won't). Opens that person's Discord profile in a new tab so a manager
  *  can go straight to messaging them; `delayDuration={0}` shows the username tooltip instantly

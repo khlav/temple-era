@@ -18,7 +18,7 @@ import { getBaseUrl } from "~/lib/get-base-url";
 import { getEasternDate } from "~/lib/raid-formatting";
 import { compressResponse } from "~/lib/compression";
 import { resolveUserAccess } from "~/server/services/access-service";
-import { SCOPE } from "~/lib/scopes";
+import { can, SCOPE } from "~/lib/scopes";
 import { raidPath } from "~/lib/slug";
 import { WclReportIncompleteError } from "~/server/api/wcl-helpers";
 
@@ -100,7 +100,7 @@ export async function POST(request: Request) {
 
     const access = await resolveUserAccess(user.id);
 
-    if (!access.scopes.includes(SCOPE.RAIDLOG_MANAGE)) {
+    if (!can(access, SCOPE.RAIDLOG_EDIT)) {
       return await compressResponse(
         {
           success: false,

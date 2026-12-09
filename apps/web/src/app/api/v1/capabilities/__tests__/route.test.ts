@@ -22,12 +22,12 @@ describe("GET /api/v1/capabilities", () => {
 
   it("reports domains with the caller's own scopes applied to the write routes", async () => {
     mockValidateApiToken.mockResolvedValue({
-      user: { id: "u1", scopes: [SCOPE.ACHIEVEMENT_MANAGE] },
+      user: { id: "u1", scopes: [SCOPE.ACHIEVEMENT_EDIT] },
     });
     const res = await GET(new Request("http://localhost/api/v1/capabilities"));
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.scopes).toEqual([SCOPE.ACHIEVEMENT_MANAGE]);
+    expect(body.scopes).toEqual([SCOPE.ACHIEVEMENT_EDIT]);
     const achievements = body.domains.find((d: { id: string }) => d.id === "achievements");
     expect(achievements.readable).toMatchObject({ rest: false, graphql: true, sql: true });
     expect(achievements.write.every((w: { allowed: boolean }) => w.allowed)).toBe(true);

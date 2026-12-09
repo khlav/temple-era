@@ -95,7 +95,7 @@ describe("POST /api/v1/raids — Templar contract preserved by signup-link match
 
   it("returns 201 with the raid when signup-link matching succeeds", async () => {
     mockValidateApiToken.mockResolvedValue({
-      user: { id: "u1", scopes: [SCOPE.RAIDLOG_MANAGE] },
+      user: { id: "u1", scopes: [SCOPE.RAIDLOG_EDIT] },
     });
 
     const { POST } = await import("~/app/api/v1/raids/route");
@@ -108,7 +108,7 @@ describe("POST /api/v1/raids — Templar contract preserved by signup-link match
 
   it("still returns 201 with the same body when signup-link matching's DB query fails", async () => {
     mockValidateApiToken.mockResolvedValue({
-      user: { id: "u1", scopes: [SCOPE.RAIDLOG_MANAGE] },
+      user: { id: "u1", scopes: [SCOPE.RAIDLOG_EDIT] },
     });
     raidSelectShouldThrow = true;
 

@@ -7,7 +7,7 @@ import { resolveRaidPlanCanonicalId } from "~/server/services/raid-plan-lookup";
 import { db } from "~/server/db";
 import { raidPlans, raidPlanEncounters, raidPlanEncounterAssignments } from "~/server/db/schema";
 import { and, eq } from "drizzle-orm";
-import { SCOPE } from "~/lib/scopes";
+import { can, SCOPE } from "~/lib/scopes";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -31,7 +31,7 @@ export async function PUT(
     if ("error" in authResult) return authResult.error;
     const { user } = authResult;
 
-    if (!user.scopes.includes(SCOPE.RAIDPLAN_MANAGE)) {
+    if (!can(user, SCOPE.RAIDPLAN_EDIT)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

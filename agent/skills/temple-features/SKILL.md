@@ -215,6 +215,8 @@ Attendance reports, Achievements. These need a permission:
 - **Raid planner**, **Manage Mains <-> Alts**, **Refresh WCL log** (under `/raid-manager`) — raid planning
 - **Scan Softres** (`/softres`) — SoftRes access
 - **User permissions** (`/admin/user-management`) — user permission management
+  - Roles grant each area (raids, raid plans, characters, world buffs, achievements, SoftRes, user
+    permissions) at **None**, **Read** or **Edit**; Edit includes Read. Public pages need no grant.
 - **Manage achievements** (`/achievements/manage`) — achievement management
 
 ### Attendance: cancelled raids count for everyone

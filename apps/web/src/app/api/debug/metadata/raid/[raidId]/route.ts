@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { logger } from "~/lib/logger";
 import { getRaidMetadataWithStats, generateRaidMetadata } from "~/server/metadata-helpers";
 import { auth } from "~/server/auth";
-import { SCOPE } from "~/lib/scopes";
+import { can, SCOPE } from "~/lib/scopes";
 
 export async function GET(
   request: NextRequest,
@@ -10,7 +10,7 @@ export async function GET(
 ) {
   // Check authentication and admin privileges
   const session = await auth();
-  if (!session?.user?.scopes?.includes(SCOPE.USERPERMISSIONS_MANAGE)) {
+  if (!can(session?.user, SCOPE.USERPERMISSIONS_READ)) {
     return NextResponse.json({ error: "Unauthorized - Admin access required" }, { status: 403 });
   }
 

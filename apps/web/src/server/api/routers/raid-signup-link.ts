@@ -22,8 +22,8 @@ import { getSignupAttendanceComparisonForRaid } from "~/server/services/signup-a
 
 /**
  * Signup-history surface for TEMPLE-84/86 raid<->signup-event linkage. Gated on
- * RAIDPLAN_MANAGE by default — signup data is only for people involved in raid
- * planning, not the general RAIDLOG_MANAGE audience. Two exceptions: `timelineForRaid`
+ * RAIDPLAN_READ by default — signup data is only for people involved in raid
+ * planning, not the general RAIDLOG_READ audience. Two exceptions: `timelineForRaid`
  * and `comparisonForRaid` are `publicProcedure` — the Signup Timeline and Signups <->
  * Attendees tabs on the raid detail page were opened up to everyone (no longer
  * manager-only), matching the page's own Overview tab, which was already public.
@@ -34,7 +34,7 @@ import { getSignupAttendanceComparisonForRaid } from "~/server/services/signup-a
  * rare case where the auto-match is wrong.
  */
 export const raidSignupLinkRouter = createTRPCRouter({
-  list: scopedProcedure(SCOPE.RAIDPLAN_MANAGE).query(async ({ ctx }) => {
+  list: scopedProcedure(SCOPE.RAIDPLAN_READ).query(async ({ ctx }) => {
     const links = await ctx.db
       .select({
         id: raidSignupSnapshotLinks.id,
@@ -75,7 +75,7 @@ export const raidSignupLinkRouter = createTRPCRouter({
   }),
 
   /** Manually point a raid at a different occurrence than what auto-matching picked. */
-  reassign: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  reassign: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(
       z.object({
         raidId: z.number().int(),
@@ -134,14 +134,14 @@ export const raidSignupLinkRouter = createTRPCRouter({
     }),
 
   /** Re-run auto-matching for one raid, e.g. after a Raid Helper title/zone got fixed. */
-  rerun: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  rerun: scopedProcedure(SCOPE.RAIDPLAN_EDIT)
     .input(z.object({ raidId: z.number().int() }))
     .mutation(async ({ input }) => {
       return generateSignupLinkCandidatesForRaid(input.raidId);
     }),
 
   /** This raid's signup link (if any) plus its latest snapshot, for display. */
-  forRaid: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  forRaid: scopedProcedure(SCOPE.RAIDPLAN_READ)
     .input(z.object({ raidId: z.number().int() }))
     .query(async ({ input }) => {
       return getSignupSnapshotForRaid(input.raidId);
@@ -153,7 +153,7 @@ export const raidSignupLinkRouter = createTRPCRouter({
    * catch and correct a high-confidence-but-wrong auto-link, which the algorithm itself
    * has no way to detect (see getScoredCandidatesForRaid's doc comment).
    */
-  candidatesForRaid: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  candidatesForRaid: scopedProcedure(SCOPE.RAIDPLAN_READ)
     .input(z.object({ raidId: z.number().int() }))
     .query(async ({ input }) => {
       const candidates = await getScoredCandidatesForRaid(input.raidId);
@@ -196,7 +196,7 @@ export const raidSignupLinkRouter = createTRPCRouter({
    * raid yet (a raid is only created from a WCL log after the event happens). Backs the
    * standalone `/raid-manager/signups/[eventId]` page.
    */
-  timelineForOccurrence: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  timelineForOccurrence: scopedProcedure(SCOPE.RAIDPLAN_READ)
     .input(z.object({ raidHelperEventId: z.string().min(1), startTime: z.coerce.date() }))
     .query(async ({ input }) => {
       const snapshots = await getSignupSnapshotHistoryForOccurrence(
@@ -238,7 +238,7 @@ export const raidSignupLinkRouter = createTRPCRouter({
    * snapshot is the same ground truth generateSignupLinkCandidatesForRaid itself matches
    * against, so it can't disagree with what's already linked the way the live list did.
    */
-  unmatchedPastOccurrences: scopedProcedure(SCOPE.RAIDPLAN_MANAGE)
+  unmatchedPastOccurrences: scopedProcedure(SCOPE.RAIDPLAN_READ)
     .input(z.object({ startTimeFrom: z.coerce.date() }))
     .query(async ({ input }) => {
       const occurrences = await getLatestSignupSnapshotsByOccurrence({

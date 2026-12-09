@@ -17,7 +17,7 @@ import { auth } from "~/server/auth";
 import { db } from "~/server/db";
 import { env } from "~/env";
 import type { Scope } from "~/server/db/models/access-schema";
-import { SCOPE } from "~/lib/scopes";
+import { can, SCOPE } from "~/lib/scopes";
 
 export interface TRPCContext {
   db: typeof db;
@@ -210,10 +210,10 @@ export const adminProcedure = t.procedure.use(timingMiddleware).use(async ({ ctx
   const session = await ctx.getSession();
 
   // Checks the scope directly rather than the derived `isAdmin` boolean. Behaviour-identical
-  // (LEGACY_ADMIN_SCOPES is exactly [SCOPE.USERPERMISSIONS_MANAGE]), but it keeps every authorization
+  // (LEGACY_ADMIN_SCOPES is exactly [SCOPE.USERPERMISSIONS_EDIT]), but it keeps every authorization
   // decision in the codebase scope-based, so the legacy booleans can be deleted without touching
   // any guard.
-  if (!session?.user?.scopes?.includes(SCOPE.USERPERMISSIONS_MANAGE)) {
+  if (!session?.user || !can(session.user, SCOPE.USERPERMISSIONS_EDIT)) {
     throw new TRPCError({
       code: "UNAUTHORIZED",
       message: `Unauthorized - Admin only`,
@@ -230,7 +230,9 @@ export const adminProcedure = t.procedure.use(timingMiddleware).use(async ({ ctx
 /**
  * Scoped (authenticated) procedure
  *
- * Requires the session to hold every scope passed in. This is the standard procedure for
+ * Requires the session to hold every scope passed in, implied scopes included (see `can` in
+ * ~/lib/scopes). Gate a query on `SCOPE.X_READ` and a mutation on `SCOPE.X_EDIT`; the
+ * scope-level guard test enforces that pairing. This is the standard procedure for
  * scope-gated surfaces; all routers now use it instead of the legacy role-based procedure it
  * replaced. `adminProcedure` remains only for recipe.ts's catalog management.
  *
@@ -247,8 +249,9 @@ export const scopedProcedure = (...required: Scope[]) =>
       });
     }
 
-    const userScopes = new Set(session.user.scopes ?? []);
-    if (!required.every((scope) => userScopes.has(scope))) {
+    // `can` applies implied scopes (edit → read), so a `*_READ` procedure admits an editor even
+    // when the session's scope list was built without expandScopes (tests, synthetic sessions).
+    if (!required.every((scope) => can(session.user, scope))) {
       throw new TRPCError({
         code: "UNAUTHORIZED",
         message: `Unauthorized - Missing required scope(s): ${required.join(", ")}`,

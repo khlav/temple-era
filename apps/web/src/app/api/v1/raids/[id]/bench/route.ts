@@ -5,7 +5,7 @@ import { SetBenchSchema } from "~/lib/openapi-registry";
 import { db } from "~/server/db";
 import { raids, raidBenchMap } from "~/server/db/schema";
 import { eq } from "drizzle-orm";
-import { SCOPE } from "~/lib/scopes";
+import { can, SCOPE } from "~/lib/scopes";
 import { publishAchievementEvaluate } from "~/server/services/achievement-evaluate-publish";
 import { invalidateAttendanceByZoneCache } from "~/server/services/raid-attendance-by-zone";
 
@@ -15,7 +15,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     if ("error" in authResult) return authResult.error;
     const { user } = authResult;
 
-    if (!user.scopes.includes(SCOPE.RAIDLOG_MANAGE)) {
+    if (!can(user, SCOPE.RAIDLOG_EDIT)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

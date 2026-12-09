@@ -3,7 +3,7 @@ import { z } from "zod";
 import { buildPublicSoftresEmbedData } from "@temple-era/softres-blocks";
 import { env } from "~/env.js";
 import { logger } from "~/lib/logger";
-import { SCOPE } from "~/lib/scopes";
+import { can, SCOPE } from "~/lib/scopes";
 import { formatEasternDateTime } from "~/lib/raid-formatting";
 import { getZoneForInstance } from "~/lib/raid-zones";
 import { SOFTRES_CREATE_INSTANCE_IDS } from "~/lib/softres-create-instance-ids";
@@ -58,7 +58,7 @@ const DATE_LABEL_FORMAT = "EEE, MMM d 'at' h:mm a 'Server Time'";
  * Templar's create-SR (TEMPLE-132): the same result as the bot's `/sr` — a SoftRes raid for a
  * zone, a public post in a raid channel, and the admin link filed in the weekly Token-thread block
  * — done server-side so the two share one implementation. Reached through the Templar proxy, so
- * it runs as the requesting user: they must hold `softres:access`, exactly what `/sr` requires.
+ * it runs as the requesting user: they must hold `softres:read`, exactly what `/sr` requires.
  *
  * The response never contains the admin link; it only ever goes to the Token thread. Not
  * registered in the OpenAPI spec — an additive endpoint, so the external Templar contract is
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
     if ("error" in authResult) return authResult.error;
     const { user } = authResult;
 
-    if (!user.scopes.includes(SCOPE.SOFTRES_ACCESS)) {
+    if (!can(user, SCOPE.SOFTRES_READ)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

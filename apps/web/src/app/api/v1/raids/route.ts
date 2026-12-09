@@ -5,7 +5,7 @@ import { CreateRaidSchema } from "~/lib/openapi-registry";
 import { db } from "~/server/db";
 import { raids, raidLogs, raidBenchMap } from "~/server/db/schema";
 import { desc, eq, gte, lte, gt, and, inArray, type SQL } from "drizzle-orm";
-import { SCOPE } from "~/lib/scopes";
+import { can, SCOPE } from "~/lib/scopes";
 import { runPostRaidCreationSignupLinking } from "~/server/services/raid-signup-link-matching";
 import { publishAchievementEvaluate } from "~/server/services/achievement-evaluate-publish";
 import { invalidateAttendanceByZoneCache } from "~/server/services/raid-attendance-by-zone";
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     if ("error" in authResult) return authResult.error;
     const { user } = authResult;
 
-    if (!user.scopes.includes(SCOPE.RAIDLOG_MANAGE)) {
+    if (!can(user, SCOPE.RAIDLOG_EDIT)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

@@ -295,11 +295,11 @@ export const raidLog = createTRPCRouter({
   /*
     Admin procedures
    */
-  getWclLogById: scopedProcedure(SCOPE.RAIDLOG_MANAGE)
+  getWclLogById: scopedProcedure(SCOPE.RAIDLOG_READ)
     .input(z.string())
     .query(async ({ input }) => await queryGetWclLogById(input)),
 
-  importAndGetRaidLogByRaidLogId: scopedProcedure(SCOPE.RAIDLOG_MANAGE)
+  importAndGetRaidLogByRaidLogId: scopedProcedure(SCOPE.RAIDLOG_READ)
     .input(z.string())
     .query(async ({ ctx, input }) => {
       // Always fetch fresh data from WCL and update database
@@ -323,13 +323,13 @@ export const raidLog = createTRPCRouter({
       return await queryGetRaidLogById(ctx.db, input);
     }),
 
-  insertRaidLogWithAttendees: scopedProcedure(SCOPE.RAIDLOG_MANAGE)
+  insertRaidLogWithAttendees: scopedProcedure(SCOPE.RAIDLOG_EDIT)
     .input(inputInsertRaidLogWithAttendees)
     .mutation(async ({ ctx, input }) =>
       mutateInsertRaidLogWithAttendees(ctx.db, ctx.session, input),
     ),
 
-  refreshRaidLogByRaidLogId: scopedProcedure(SCOPE.RAIDLOG_MANAGE)
+  refreshRaidLogByRaidLogId: scopedProcedure(SCOPE.RAIDLOG_EDIT)
     .input(z.string())
     .mutation(async ({ ctx, input }) => {
       // Fetch fresh data from WCL API

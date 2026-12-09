@@ -19,15 +19,29 @@ export function discordSnowflake(message: string) {
  * tied to a Postgres enum and belongs to the web app. `check-permissions/route.ts` carries a
  * compile-time assertion that the two agree, so drift is a typecheck failure, not a runtime one.
  */
-export const RAIDLOG_MANAGE_SCOPE = "raidlog:manage";
+export const RAIDLOG_EDIT_SCOPE = "raidlog:edit";
 
 /**
- * The scope `/sr` gates on. Same duplication reasoning as `RAIDLOG_MANAGE_SCOPE` above: a
- * literal copy of `apps/web/src/lib/scopes.ts`'s `SCOPE.SOFTRES_ACCESS`, not an import, since
+ * The scope `/sr` gates on. Same duplication reasoning as `RAIDLOG_EDIT_SCOPE` above: a
+ * literal copy of `apps/web/src/lib/scopes.ts`'s `SCOPE.SOFTRES_READ`, not an import, since
  * this package must stay dependency-free of the web app's Postgres-tied module.
  * `check-permissions/route.ts` carries a compile-time assertion that the two agree.
  */
-export const SOFTRES_ACCESS_SCOPE = "softres:access";
+export const SOFTRES_READ_SCOPE = "softres:read";
+
+/**
+ * Pre-TEMPLE-174 names of the two scopes above, for one release of deploy skew only.
+ *
+ * The web app (Vercel) and the bot (Northflank) deploy from the same merge at different speeds.
+ * Until both run the TEMPLE-174 build, `check-permissions` sends each legacy name alongside its
+ * new one (so a bot still checking `raidlog:manage` keeps working) and the bot accepts either.
+ * Remove this map, the route's alias step and the bot's fallback once both have shipped — see
+ * docs/followups/legacy-access-booleans-cleanup.md.
+ */
+export const LEGACY_SCOPE_ALIASES: Readonly<Record<string, string>> = {
+  [RAIDLOG_EDIT_SCOPE]: "raidlog:manage",
+  [SOFTRES_READ_SCOPE]: "softres:access",
+};
 
 /**
  * Scopes are deliberately `string`, not an enum. The bot is deployed from a different pipeline

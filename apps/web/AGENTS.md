@@ -217,8 +217,24 @@ See `src/` for the directory layout — organized by feature under `components/`
   - `scopedProcedure(...scopes)` - Requires the session to hold every listed scope
   - `adminProcedure` - Legacy; retained only for `recipe.ts` catalog management
 - Permission scopes are defined in `src/lib/scopes.ts` and mirrored by the `scope` Postgres enum.
-  Current set: `raidlog:manage`, `raidplan:manage`, `character:manage`, `userpermissions:manage`,
-  `templar:access`, `softres:access`, `api-token:access`, `worldbuff:manage`
+  **One vocabulary for everything** (TEMPLE-174): roles, tRPC, the v1 API, the Discord bot and MCP
+  all check these strings.
+  - Each resource has `<resource>:read` and `<resource>:edit`, and **edit includes read**:
+    `raidlog`, `raidplan`, `character`, `worldbuff`, `achievement`, `userpermissions`.
+    `softres:read` has no edit level.
+  - `templar:access` and `api-token:access` are on/off capability gates.
+  - `public:read` is everything public. Every user holds it by default (`DEFAULT_MEMBER_SCOPES`),
+    and logged-out visitors are treated as holding it. It is never assigned to a role.
+- **Check with `can(holder, SCOPE.X)`**, never `scopes.includes(...)`: `can` applies the implied
+  scopes. Gate a query on `SCOPE.X_READ` and a mutation on `SCOPE.X_EDIT`.
+  `src/server/api/__tests__/scope-matrix.test.ts` fails on a raw check, on a query gated at edit or
+  a mutation gated at read, and on any role whose access on any gate differs from before
+  TEMPLE-174.
+- Site pages and nav still gate on the **edit** level (e.g. `/raid-manager` needs
+  `raidplan:edit`): read-only grants work through tRPC queries and v1 GETs, but no page offers a
+  read-only view yet.
+- The role editor stores one level per resource (None / Read / Edit); `normalizeRoleScopes()` drops
+  a read its edit already implies.
 - Scopes are granted via roles (`role`/`user_role` tables); `resolveUserAccess()` in
   `src/server/services/access-service.ts` is the single chokepoint that resolves a user's
   effective scopes and derives the legacy `isRaidManager`/`isAdmin` compatibility booleans
@@ -293,7 +309,7 @@ a whole plan unless it has changed.
   gets one whole plan, so nothing client-side knows about the parts. Cached values go through JSON:
   keep `Date` fields out of the content.
 - **Clients poll `raidPlan.getVersion`, not the plan.** It returns one timestamp; a private plan
-  needs `raidplan:manage`. The editor (`use-raid-plan-mutations.ts`) polls it every 5s, and the
+  needs `raidplan:read`. The editor (`use-raid-plan-mutations.ts`) polls it every 5s, and the
   public view checks it on focus and every 60s. Either one refetches the full plan only when the
   version differs from the loaded plan's `lastModifiedAt`. Don't put `refetchInterval` or
   refetch-on-focus back on the plan queries themselves.
@@ -582,18 +598,18 @@ The website provides a versioned public REST API at `/api/v1/`:
 - `PUT /api/v1/raid-templates/:zoneId/groups/:groupId` - Rename encounter group
 - `DELETE /api/v1/raid-templates/:zoneId/groups/:groupId` - Delete encounter group
 - `GET /api/v1/world-buffs/status` - List world-buff turn-in status (character×item submissions)
-- `POST /api/v1/world-buffs/status` - Submit (create-or-update) a character's availability for an item; requires `worldbuff:manage` (unlike the site's own open self-service form — this path is for bulk/bot imports on someone else's behalf)
-- `PATCH /api/v1/world-buffs/status/:id` - Set turn-in state (`ready_to_drop`/`dropped`); requires `worldbuff:manage`
-- `GET /api/v1/world-buffs/assignments` - List scheduled turn-ins (`?state=active`, default; `?state=past` requires `worldbuff:manage`, mirroring the tRPC router's own public/gated split)
-- `POST /api/v1/world-buffs/assignments` - Schedule a turn-in; requires `worldbuff:manage`
-- `PATCH /api/v1/world-buffs/assignments/:id` - Reschedule/re-link a turn-in (partial update); requires `worldbuff:manage`
-- `DELETE /api/v1/world-buffs/assignments/:id` - Delete a scheduled turn-in (hard delete, no cancelled state); requires `worldbuff:manage`
-- `POST /api/v1/achievements` - Create a custom (manual-grant) achievement, always hidden, exactly one tier; requires `achievement:manage`
-- `POST /api/v1/achievements/:id/grant` - Grant a custom achievement's tier to a family by achievement ID (tier resolved automatically); requires `achievement:manage`
+- `POST /api/v1/world-buffs/status` - Submit (create-or-update) a character's availability for an item; requires `worldbuff:edit` (unlike the site's own open self-service form — this path is for bulk/bot imports on someone else's behalf)
+- `PATCH /api/v1/world-buffs/status/:id` - Set turn-in state (`ready_to_drop`/`dropped`); requires `worldbuff:edit`
+- `GET /api/v1/world-buffs/assignments` - List scheduled turn-ins (`?state=active`, default; `?state=past` requires `worldbuff:read`, mirroring the tRPC router's own public/gated split)
+- `POST /api/v1/world-buffs/assignments` - Schedule a turn-in; requires `worldbuff:edit`
+- `PATCH /api/v1/world-buffs/assignments/:id` - Reschedule/re-link a turn-in (partial update); requires `worldbuff:edit`
+- `DELETE /api/v1/world-buffs/assignments/:id` - Delete a scheduled turn-in (hard delete, no cancelled state); requires `worldbuff:edit`
+- `POST /api/v1/achievements` - Create a custom (manual-grant) achievement, always hidden, exactly one tier; requires `achievement:edit`
+- `POST /api/v1/achievements/:id/grant` - Grant a custom achievement's tier to a family by achievement ID (tier resolved automatically); requires `achievement:edit`
 
 ### SoftRes (Templar)
 
-- `POST /api/v1/softres` - Creates a SoftRes SR the way the bot's `/sr` does (public "SRs : ..." post in a raid signup channel + admin link filed in the weekly Token-thread block), for Templar to call through the proxy on a user's behalf. Requires `softres:access`. Body: `zone` plus at most one of `date` (Eastern `YYYY-MM-DD`; the site finds that day's Raid Helper event for the zone), `eventId`, or `timestamp`; `channelId` is required unless `date`/`eventId` is given and must be one of `DISCORD_RAID_SR_CHANNEL_IDS`. The response never carries the admin link. Like `admin/connections` it is deliberately **not** in the OpenAPI spec, so the external Templar contract is unchanged (TEMPLE-132).
+- `POST /api/v1/softres` - Creates a SoftRes SR the way the bot's `/sr` does (public "SRs : ..." post in a raid signup channel + admin link filed in the weekly Token-thread block), for Templar to call through the proxy on a user's behalf. Requires `softres:read`. Body: `zone` plus at most one of `date` (Eastern `YYYY-MM-DD`; the site finds that day's Raid Helper event for the zone), `eventId`, or `timestamp`; `channelId` is required unless `date`/`eventId` is given and must be one of `DISCORD_RAID_SR_CHANNEL_IDS`. The response never carries the admin link. Like `admin/connections` it is deliberately **not** in the OpenAPI spec, so the external Templar contract is unchanged (TEMPLE-132).
 - Posts to Discord over REST (`src/server/services/softres-discord-service.ts`) using `@temple-era/softres-blocks` for what the embeds say. Needs `DISCORD_SOFTRES_TOKEN_THREAD_ID` (optional in the env schema; the endpoint answers 503 until it is set). Finding "the raid for this zone/day" is `src/server/services/softres-event-lookup.ts`, shared with `POST /api/discord/resolve-softres-event`.
 
 ### Creating SoftRes SRs, and hard reserves
@@ -631,7 +647,7 @@ beside it. Adding an item is a one-line change there — plus
 ### Admin
 
 - `POST /api/v1/admin/connections` - terminate idle Supavisor backends on demand.
-  Requires `userpermissions:manage`. The same cleanup runs on every deploy via
+  Requires `userpermissions:edit`. The same cleanup runs on every deploy via
   `pnpm db:deploy`; this covers the gap between deploys. Deliberately **not**
   registered in the OpenAPI spec, so the Templar contract is unchanged.
 

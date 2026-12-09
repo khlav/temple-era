@@ -9,7 +9,7 @@ import { createCaller } from "~/server/api/root";
 import { createTRPCContext } from "~/server/api/trpc";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { SCOPE } from "~/lib/scopes";
+import { can, SCOPE } from "~/lib/scopes";
 import { kebabCaseSlug, raidPath } from "~/lib/slug";
 // import { MetadataDebug } from "~/components/debug/metadata-debug"; // Uncomment to enable debug
 
@@ -76,12 +76,12 @@ async function RaidPageContent({ raidId, session }: { raidId: number; session: S
 
   // Get raid name for breadcrumb from the fetched data
   const raidName = raidData.name;
-  const canViewSignupLink = !!session?.user?.scopes?.includes(SCOPE.RAIDPLAN_MANAGE);
-  // isRaidManager is true for ANY of several legacy-grouped scopes (raidplan:manage,
-  // character:manage, etc — see access-service.ts), but /raids/[raidId]/edit itself only
-  // accepts raidlog:manage. Gating the button on the broader flag showed it to users who'd
+  const canViewSignupLink = can(session?.user, SCOPE.RAIDPLAN_EDIT);
+  // isRaidManager is true for ANY of several legacy-grouped scopes (raidplan:edit,
+  // character:edit, etc — see access-service.ts), but /raids/[raidId]/edit itself only
+  // accepts raidlog:edit. Gating the button on the broader flag showed it to users who'd
   // then get redirected straight back out. Check the exact scope the edit page checks.
-  const canEditRaid = !!session?.user?.scopes?.includes(SCOPE.RAIDLOG_MANAGE);
+  const canEditRaid = can(session?.user, SCOPE.RAIDLOG_EDIT);
 
   return (
     <>

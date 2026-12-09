@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { logger } from "~/lib/logger";
 import { validateApiToken } from "~/server/api/v1-auth";
-import { SCOPE } from "~/lib/scopes";
+import { can, SCOPE } from "~/lib/scopes";
 import { WorldBuffServiceError, setState } from "~/server/services/world-buff-service";
 import { UUID_RE, serializeStatus } from "../_helpers";
 
@@ -16,7 +16,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if ("error" in authResult) return authResult.error;
     const { user } = authResult;
 
-    if (!user.scopes.includes(SCOPE.WORLDBUFF_MANAGE)) {
+    if (!can(user, SCOPE.WORLDBUFF_EDIT)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

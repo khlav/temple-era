@@ -6,7 +6,7 @@ import { validateApiToken } from "~/server/api/v1-auth";
 import { slugifyEncounterName } from "~/server/api/helpers/raid-plan-helpers";
 import { db } from "~/server/db";
 import { raidPlanTemplateEncounters } from "~/server/db/schema";
-import { SCOPE } from "~/lib/scopes";
+import { can, SCOPE } from "~/lib/scopes";
 import {
   UUID_RE,
   getZoneConfig,
@@ -30,7 +30,7 @@ export async function PUT(
     if ("error" in authResult) return authResult.error;
     const { user } = authResult;
 
-    if (!user.scopes.includes(SCOPE.RAIDPLAN_MANAGE)) {
+    if (!can(user, SCOPE.RAIDPLAN_EDIT)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -108,7 +108,7 @@ export async function DELETE(
     if ("error" in authResult) return authResult.error;
     const { user } = authResult;
 
-    if (!user.scopes.includes(SCOPE.RAIDPLAN_MANAGE)) {
+    if (!can(user, SCOPE.RAIDPLAN_EDIT)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

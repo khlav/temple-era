@@ -240,7 +240,7 @@ interface SignupAttendanceComparisonTabProps {
   raidId: number;
   enabled: boolean;
   /** Passed straight through to SignupVsRaidLogCard's edit affordance — same
-   * RAIDPLAN_MANAGE gate as the page header's signup-link control. */
+   * RAIDPLAN_EDIT gate as the page header's signup-link control. */
   canEditSignupLink?: boolean;
 }
 

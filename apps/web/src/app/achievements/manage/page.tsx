@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { type Metadata } from "next";
 import { auth } from "~/server/auth";
-import { SCOPE } from "~/lib/scopes";
+import { can, SCOPE } from "~/lib/scopes";
 import { createPageMetadata } from "~/lib/site-metadata";
 import { AchievementAdminPanel } from "~/components/achievements/achievement-admin-panel";
 
@@ -15,13 +15,13 @@ export const metadata: Metadata = {
 };
 
 // Deliberately its own route rather than under /admin/* — that layout gates on
-// userpermissions:manage for the whole subtree, which would incorrectly block an officer who
-// holds achievement:manage but not full admin access. See docs/ideation/achievement-engine
+// userpermissions:edit for the whole subtree, which would incorrectly block an officer who
+// holds achievement:edit but not full admin access. See docs/ideation/achievement-engine
 // spec-phase-1.md's Risks section.
 export default async function ManageAchievementsPage() {
   const session = await auth();
 
-  if (!session?.user?.scopes?.includes(SCOPE.ACHIEVEMENT_MANAGE)) {
+  if (!can(session?.user, SCOPE.ACHIEVEMENT_EDIT)) {
     redirect("/");
   }
 

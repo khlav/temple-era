@@ -33,7 +33,7 @@ inherits an over-permissive check. This is the strongest argument for deleting t
 than living with it indefinitely.
 
 `isAdmin` does **not** have this problem: `LEGACY_ADMIN_SCOPES` is exactly
-`[SCOPE.USERPERMISSIONS_MANAGE]`, a faithful 1:1 mapping.
+`[SCOPE.USERPERMISSIONS_EDIT]`, a faithful 1:1 mapping.
 
 ## Work items
 

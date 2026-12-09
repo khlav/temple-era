@@ -89,7 +89,7 @@ describe("GET /api/v1/world-buffs/assignments", () => {
     expect(body[0].scheduledAt).toBe("2026-08-18T23:00:00.000Z");
   });
 
-  it("403s on ?state=past without worldbuff:manage", async () => {
+  it("403s on ?state=past without worldbuff:read", async () => {
     mockValidateApiToken.mockResolvedValue({ user: { id: "u1", scopes: [] } });
 
     const { GET } = await import("~/app/api/v1/world-buffs/assignments/route");
@@ -99,9 +99,9 @@ describe("GET /api/v1/world-buffs/assignments", () => {
     expect(mockListPast).not.toHaveBeenCalled();
   });
 
-  it("returns past assignments with worldbuff:manage", async () => {
+  it("returns past assignments with worldbuff:read", async () => {
     mockValidateApiToken.mockResolvedValue({
-      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_MANAGE] },
+      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_EDIT] },
     });
     mockListPast.mockResolvedValue([mockRow]);
 
@@ -127,7 +127,7 @@ describe("POST /api/v1/world-buffs/assignments", () => {
     vi.clearAllMocks();
   });
 
-  it("403s without worldbuff:manage", async () => {
+  it("403s without worldbuff:edit", async () => {
     mockValidateApiToken.mockResolvedValue({ user: { id: "u1", scopes: [] } });
 
     const { POST } = await import("~/app/api/v1/world-buffs/assignments/route");
@@ -141,7 +141,7 @@ describe("POST /api/v1/world-buffs/assignments", () => {
 
   it("400s on an invalid body", async () => {
     mockValidateApiToken.mockResolvedValue({
-      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_MANAGE] },
+      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_EDIT] },
     });
 
     const { POST } = await import("~/app/api/v1/world-buffs/assignments/route");
@@ -152,7 +152,7 @@ describe("POST /api/v1/world-buffs/assignments", () => {
 
   it("maps a CONFLICT service error to 409", async () => {
     mockValidateApiToken.mockResolvedValue({
-      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_MANAGE] },
+      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_EDIT] },
     });
     mockCreateAssignment.mockRejectedValue(
       new WorldBuffServiceError("CONFLICT", "already dropped"),
@@ -168,7 +168,7 @@ describe("POST /api/v1/world-buffs/assignments", () => {
 
   it("returns 201 with the enriched assignment on success", async () => {
     mockValidateApiToken.mockResolvedValue({
-      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_MANAGE] },
+      user: { id: "u1", scopes: [SCOPE.WORLDBUFF_EDIT] },
     });
     mockCreateAssignment.mockResolvedValue({ id: "a1" });
     mockGetAssignmentById.mockResolvedValue(mockRow);

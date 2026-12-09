@@ -2,10 +2,26 @@
 
 import * as React from "react";
 import { api } from "~/trpc/react";
-import { SCOPE, SCOPES, SUPERADMIN_ROLE_ID, type Scope } from "~/lib/scopes";
+import {
+  CAPABILITY_SCOPES,
+  SCOPE_RESOURCES,
+  SCOPES,
+  SUPERADMIN_ROLE_ID,
+  describeScope,
+  normalizeRoleScopes,
+  type Scope,
+  type ScopeResource,
+} from "~/lib/scopes";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Checkbox } from "~/components/ui/checkbox";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "~/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -29,25 +45,13 @@ import { roleColorClasses, ROLE_PILL_BASE_CLASSES } from "~/lib/role-colors";
 
 type RoleFormState = { id?: string; name: string; scopes: string[] };
 
-// Record<Scope, string> forces this to stay exhaustive: adding, removing, or renaming a scope in
-// ~/lib/scopes without updating this map is a compile error, not a silently missing description.
-const SCOPE_DESCRIPTIONS: Record<Scope, string> = {
-  [SCOPE.RAIDLOG_MANAGE]:
-    "create/edit raids, import and refresh WCL raid logs, manage the raid bench.",
-  [SCOPE.RAIDPLAN_MANAGE]:
-    "manage raid plans, templates, roster and character assignments, Raid Helper signup matching.",
-  [SCOPE.CHARACTER_MANAGE]:
-    "link character families (primary/secondary) and update character records.",
-  [SCOPE.USERPERMISSIONS_MANAGE]:
-    "manage user permissions, roles, scopes, and Discord role sync bindings.",
-  [SCOPE.SOFTRES_ACCESS]: "view and manage SoftRes scans.",
-  [SCOPE.TEMPLAR_ACCESS]: "opt into the Templar Discord bot proxy.",
-  [SCOPE.API_TOKEN_ACCESS]: "generate a personal API token.",
-  [SCOPE.WORLDBUFF_MANAGE]:
-    "mark world-buff turn-ins as dropped, and create/cancel scheduled assignments.",
-  [SCOPE.ACHIEVEMENT_MANAGE]:
-    "create custom achievement awards and grant them to characters, and mark achievement reveals seen on others' behalf.",
-};
+type Level = "none" | "read" | "edit";
+
+function levelOf(scopes: Set<string>, resource: ScopeResource): Level {
+  if (resource.edit && scopes.has(resource.edit)) return "edit";
+  if (scopes.has(resource.read)) return "read";
+  return "none";
+}
 
 function RoleFormDialog({
   role,
@@ -87,8 +91,20 @@ function RoleFormDialog({
     });
   };
 
+  // A resource holds one level: setting it clears the other so a role never stores both.
+  const setLevel = (resource: ScopeResource, level: Level) => {
+    setScopes((prev) => {
+      const next = new Set(prev);
+      next.delete(resource.read);
+      if (resource.edit) next.delete(resource.edit);
+      if (level === "read") next.add(resource.read);
+      if (level === "edit" && resource.edit) next.add(resource.edit);
+      return next;
+    });
+  };
+
   const handleSave = () => {
-    const scopeList = Array.from(scopes) as (typeof SCOPES)[number][];
+    const scopeList = normalizeRoleScopes(Array.from(scopes) as Scope[]);
     if (role?.id) {
       updateRole.mutate({ id: role.id, name, scopes: scopeList });
     } else {
@@ -113,17 +129,38 @@ function RoleFormDialog({
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium">Scopes</label>
+            <label className="text-sm font-medium">Permissions</label>
             <div className="flex flex-col gap-2 rounded-md border p-3">
-              {SCOPES.map((scope) => (
+              {SCOPE_RESOURCES.map((resource) => (
+                <div key={resource.key} className="flex items-center justify-between gap-3 text-sm">
+                  <span>{resource.label}</span>
+                  <Select
+                    value={levelOf(scopes, resource)}
+                    onValueChange={(value) => setLevel(resource, value as Level)}
+                  >
+                    <SelectTrigger className="h-8 w-28">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">None</SelectItem>
+                      <SelectItem value="read">Read</SelectItem>
+                      {resource.edit && <SelectItem value="edit">Edit</SelectItem>}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ))}
+              {CAPABILITY_SCOPES.map(({ scope, label }) => (
                 <label key={scope} className="flex items-center gap-2 text-sm">
                   <Checkbox
                     checked={scopes.has(scope)}
                     onCheckedChange={() => toggleScope(scope)}
                   />
-                  <span className="font-mono">{scope}</span>
+                  <span>{label}</span>
                 </label>
               ))}
+              <p className="text-xs text-muted-foreground">
+                Edit includes read. Public site data is readable by everyone and needs no grant.
+              </p>
             </div>
           </div>
         </div>
@@ -282,7 +319,7 @@ export function RoleEditor() {
                   <span className="font-mono text-[10px] text-muted-foreground">{scope}</span>
                 </TableCell>
                 <TableCell className="text-sm text-muted-foreground">
-                  {SCOPE_DESCRIPTIONS[scope]}
+                  {describeScope(scope)}
                 </TableCell>
               </TableRow>
             ))}

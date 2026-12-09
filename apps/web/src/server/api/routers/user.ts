@@ -14,7 +14,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { getGuildRoles } from "~/server/api/discord-guild-helpers";
 import { getDiscordSyncState, syncDiscordRoles } from "~/server/services/discord-role-sync";
 import { getSuperadminUserIds, invalidateUserAccessCache } from "~/server/services/access-service";
-import { SUPERADMIN_ROLE_ID, SUPERADMIN_ROLE_NAME } from "~/lib/scopes";
+import { normalizeRoleScopes, SUPERADMIN_ROLE_ID, SUPERADMIN_ROLE_NAME } from "~/lib/scopes";
 
 // Superadmin is a synthetic, env-derived role with no `role` row, so its sentinel id must never
 // reach a DB mutation (it would either FK-fail or silently no-op). Reject it at the input edge.
@@ -38,7 +38,7 @@ export const user = createTRPCRouter({
 
   // --- Resolved access view: replaces the flat toggle table ---
 
-  getResolvedAccess: scopedProcedure(SCOPE.USERPERMISSIONS_MANAGE).query(async ({ ctx }) => {
+  getResolvedAccess: scopedProcedure(SCOPE.USERPERMISSIONS_READ).query(async ({ ctx }) => {
     const allUsers = await ctx.db.query.users.findMany({
       orderBy: asc(sql`lower(${users.name})`),
       columns: { id: true, name: true, image: true },
@@ -91,7 +91,7 @@ export const user = createTRPCRouter({
 
   // --- Role editor (name + scope bundle) ---
 
-  listRoles: scopedProcedure(SCOPE.USERPERMISSIONS_MANAGE).query(async ({ ctx }) => {
+  listRoles: scopedProcedure(SCOPE.USERPERMISSIONS_READ).query(async ({ ctx }) => {
     const dbRoles = await ctx.db.query.roles.findMany({ orderBy: asc(roles.name) });
 
     // Superadmin is env-derived and has no row in `role`; surface it as a synthetic system role
@@ -108,14 +108,14 @@ export const user = createTRPCRouter({
     return [superadminRole, ...dbRoles];
   }),
 
-  createRole: scopedProcedure(SCOPE.USERPERMISSIONS_MANAGE)
+  createRole: scopedProcedure(SCOPE.USERPERMISSIONS_EDIT)
     .input(z.object({ name: z.string().min(1).max(100), scopes: z.array(z.enum(SCOPES)) }))
     .mutation(async ({ ctx, input }) => {
       const [created] = await ctx.db
         .insert(roles)
         .values({
           name: input.name,
-          scopes: input.scopes,
+          scopes: normalizeRoleScopes(input.scopes),
           createdById: ctx.session.user.id,
         })
         .returning();
@@ -123,7 +123,7 @@ export const user = createTRPCRouter({
       return created;
     }),
 
-  updateRole: scopedProcedure(SCOPE.USERPERMISSIONS_MANAGE)
+  updateRole: scopedProcedure(SCOPE.USERPERMISSIONS_EDIT)
     .input(
       z.object({
         id: mutableRoleId,
@@ -142,7 +142,7 @@ export const user = createTRPCRouter({
         .update(roles)
         .set({
           ...(input.name ? { name: input.name } : {}),
-          ...(input.scopes ? { scopes: input.scopes } : {}),
+          ...(input.scopes ? { scopes: normalizeRoleScopes(input.scopes) } : {}),
           updatedById: ctx.session.user.id,
         })
         .where(eq(roles.id, input.id))
@@ -151,7 +151,7 @@ export const user = createTRPCRouter({
       return updated;
     }),
 
-  deleteRole: scopedProcedure(SCOPE.USERPERMISSIONS_MANAGE)
+  deleteRole: scopedProcedure(SCOPE.USERPERMISSIONS_EDIT)
     .input(z.object({ id: mutableRoleId }))
     .mutation(async ({ ctx, input }) => {
       const existing = await ctx.db.query.roles.findFirst({ where: eq(roles.id, input.id) });
@@ -167,11 +167,11 @@ export const user = createTRPCRouter({
 
   // --- Discord role -> app role bindings ---
 
-  listGuildRoles: scopedProcedure(SCOPE.USERPERMISSIONS_MANAGE).query(async () => {
+  listGuildRoles: scopedProcedure(SCOPE.USERPERMISSIONS_READ).query(async () => {
     return await getGuildRoles();
   }),
 
-  listBindings: scopedProcedure(SCOPE.USERPERMISSIONS_MANAGE).query(async ({ ctx }) => {
+  listBindings: scopedProcedure(SCOPE.USERPERMISSIONS_READ).query(async ({ ctx }) => {
     return await ctx.db
       .select({
         id: discordRoleBindings.id,
@@ -184,7 +184,7 @@ export const user = createTRPCRouter({
       .innerJoin(roles, eq(discordRoleBindings.appRoleId, roles.id));
   }),
 
-  upsertBinding: scopedProcedure(SCOPE.USERPERMISSIONS_MANAGE)
+  upsertBinding: scopedProcedure(SCOPE.USERPERMISSIONS_EDIT)
     .input(
       z.object({
         discordRoleId: z.string(),
@@ -209,7 +209,7 @@ export const user = createTRPCRouter({
       return binding;
     }),
 
-  deleteBinding: scopedProcedure(SCOPE.USERPERMISSIONS_MANAGE)
+  deleteBinding: scopedProcedure(SCOPE.USERPERMISSIONS_EDIT)
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
       await ctx.db.delete(discordRoleBindings).where(eq(discordRoleBindings.id, input.id));
@@ -218,7 +218,7 @@ export const user = createTRPCRouter({
 
   // --- Manual grants: name a Discord account directly, pre-login or post-login ---
 
-  grantRoleToUser: scopedProcedure(SCOPE.USERPERMISSIONS_MANAGE)
+  grantRoleToUser: scopedProcedure(SCOPE.USERPERMISSIONS_EDIT)
     .input(z.object({ userId: z.string(), roleId: mutableRoleId }))
     .mutation(async ({ ctx, input }) => {
       const [grant] = await ctx.db
@@ -239,7 +239,7 @@ export const user = createTRPCRouter({
       return { id: grant?.id };
     }),
 
-  grantRoleToDiscordUser: scopedProcedure(SCOPE.USERPERMISSIONS_MANAGE)
+  grantRoleToDiscordUser: scopedProcedure(SCOPE.USERPERMISSIONS_EDIT)
     .input(z.object({ discordUserId: z.string(), roleId: mutableRoleId }))
     .mutation(async ({ ctx, input }) => {
       const matched = await ctx.db
@@ -293,7 +293,7 @@ export const user = createTRPCRouter({
   // A grant is identified by its own row id (not userId+roleId) because the same role can now
   // be granted to a user more than once — e.g. two Discord bindings mapping to the same role,
   // or a manual grant alongside a synced one — and each needs to stay independently revocable.
-  revokeRoleFromUser: scopedProcedure(SCOPE.USERPERMISSIONS_MANAGE)
+  revokeRoleFromUser: scopedProcedure(SCOPE.USERPERMISSIONS_EDIT)
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
       const [existing] = await ctx.db
@@ -315,11 +315,11 @@ export const user = createTRPCRouter({
 
   // --- Discord sync trigger ---
 
-  triggerDiscordSync: scopedProcedure(SCOPE.USERPERMISSIONS_MANAGE).mutation(async () => {
+  triggerDiscordSync: scopedProcedure(SCOPE.USERPERMISSIONS_EDIT).mutation(async () => {
     return await syncDiscordRoles();
   }),
 
-  getSyncState: scopedProcedure(SCOPE.USERPERMISSIONS_MANAGE).query(async () => {
+  getSyncState: scopedProcedure(SCOPE.USERPERMISSIONS_READ).query(async () => {
     return await getDiscordSyncState();
   }),
 });

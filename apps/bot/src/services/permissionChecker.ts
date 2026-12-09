@@ -1,7 +1,8 @@
 import {
   CheckPermissionsResponseSchema,
-  RAIDLOG_MANAGE_SCOPE,
-  SOFTRES_ACCESS_SCOPE,
+  LEGACY_SCOPE_ALIASES,
+  RAIDLOG_EDIT_SCOPE,
+  SOFTRES_READ_SCOPE,
   type CheckPermissionsResponse,
 } from "@temple-era/contracts";
 import { config } from "../config/env.js";
@@ -11,16 +12,16 @@ export interface PermissionCheckResult {
   success: boolean;
   hasAccount: boolean;
   /**
-   * Whether the user holds `raidlog:manage` — the scope every `/api/discord/*` write route
+   * Whether the user holds `raidlog:edit` — the scope every `/api/discord/*` write route
    * actually enforces.
    *
    * Replaces the old `isRaidManager` flag, which the web app derives from "holds ANY
    * raid-manager-ish scope" and is therefore broader than the real gate: a user with only
-   * `character:manage` read as a raid manager here and was then rejected by create-raid, which
+   * `character:edit` read as a raid manager here and was then rejected by create-raid, which
    * the bot logged as a raid-creation failure rather than a permission problem.
    */
   canManageRaidLogs: boolean;
-  /** Whether the user holds `softres:access` — the scope `/sr` gates on. */
+  /** Whether the user holds `softres:read` — the scope `/sr` gates on. */
   canAccessSoftres: boolean;
   error?: string; // Optional error message when success = false
   statusCode?: number; // Optional HTTP status code
@@ -33,12 +34,23 @@ export interface PermissionCheckResult {
  * guard, not a real fallback path — see docs/followups/legacy-access-booleans-cleanup.md for
  * the remaining step (dropping `isRaidManager` from the schema/response itself).
  */
+/**
+ * Accepts the scope's pre-TEMPLE-174 name too, for one release: Northflank can bring this build
+ * up before Vercel ships the web side that sends the new names. Drop the alias check once both
+ * have shipped (see `LEGACY_SCOPE_ALIASES`).
+ */
+function holdsScope(response: CheckPermissionsResponse, scope: string): boolean {
+  const scopes = response.scopes ?? [];
+  const legacy = LEGACY_SCOPE_ALIASES[scope];
+  return scopes.includes(scope) || (legacy !== undefined && scopes.includes(legacy));
+}
+
 function resolveCanManageRaidLogs(response: CheckPermissionsResponse): boolean {
-  return (response.scopes ?? []).includes(RAIDLOG_MANAGE_SCOPE);
+  return holdsScope(response, RAIDLOG_EDIT_SCOPE);
 }
 
 function resolveCanAccessSoftres(response: CheckPermissionsResponse): boolean {
-  return (response.scopes ?? []).includes(SOFTRES_ACCESS_SCOPE);
+  return holdsScope(response, SOFTRES_READ_SCOPE);
 }
 
 export async function checkUserPermissions(discordUserId: string): Promise<PermissionCheckResult> {

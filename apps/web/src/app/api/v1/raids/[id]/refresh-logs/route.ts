@@ -13,7 +13,7 @@ import {
   WclReportIncompleteError,
 } from "~/server/api/wcl-helpers";
 import type { RawRaidReportRequestResult } from "~/server/api/interfaces/wcl";
-import { SCOPE } from "~/lib/scopes";
+import { can, SCOPE } from "~/lib/scopes";
 import { invalidateAttendanceByZoneCache } from "~/server/services/raid-attendance-by-zone";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -22,7 +22,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if ("error" in authResult) return authResult.error;
     const { user } = authResult;
 
-    if (!user.scopes.includes(SCOPE.RAIDLOG_MANAGE)) {
+    if (!can(user, SCOPE.RAIDLOG_EDIT)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

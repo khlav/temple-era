@@ -110,7 +110,7 @@ export function SignupVsRaidLogCard({
   layout = "stacked",
 }: {
   raidId: number;
-  /** Shows an inline edit affordance next to the Signup row — same RAIDPLAN_MANAGE gate
+  /** Shows an inline edit affordance next to the Signup row — same RAIDPLAN_EDIT gate
    * as the header's RaidSignupLinkControl, since it opens that identical dialog. */
   canEdit?: boolean;
   /** "stacked" (default): Signup above Raid log, for the Signup Timeline tab's narrow
