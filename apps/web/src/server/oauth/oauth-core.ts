@@ -13,6 +13,9 @@ export const AUTHORIZATION_CODE_TTL_SECONDS = 60 * 10; // 10 minutes, single use
 /** The MCP endpoint's path; its absolute URL is the RFC 8707 resource identifier. */
 export const MCP_PATH = "/mcp";
 
+/** What MCP clients show as the server's name (OAuth resource metadata and MCP serverInfo). */
+export const MCP_DISPLAY_NAME = "Temple-Era.com";
+
 export type SecretKind = "access" | "refresh" | "code" | "client";
 const PREFIX: Record<SecretKind, string> = {
   access: "tmcp_at_",
