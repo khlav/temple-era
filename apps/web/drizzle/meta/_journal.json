@@ -71,6 +71,20 @@
       "when": 1796778262974,
       "tag": "0009_mcp_oauth",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796779265866,
+      "tag": "0010_admin_api_token_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796779331036,
+      "tag": "0011_mcp_client_metadata_and_audit",
+      "breakpoints": true
     }
   ]
 }

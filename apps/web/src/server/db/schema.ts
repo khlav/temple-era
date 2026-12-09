@@ -180,7 +180,13 @@ export type {
   AchievementRuleConfigClassAttendanceThreshold,
 } from "~/server/db/models/achievement-schema";
 
-export const { oauthClients, oauthConnections, oauthAuthorizationCodes, oauthTokens } = OAuthSchema;
+export const {
+  oauthClients,
+  oauthConnections,
+  oauthAuthorizationCodes,
+  oauthTokens,
+  oauthToolCalls,
+} = OAuthSchema;
 
 export const {
   primaryRaidAttendeeMap,

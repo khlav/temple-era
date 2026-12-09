@@ -50,6 +50,14 @@ describe("resolveUserAccess", () => {
     expect(access).toMatchObject({ isRaidManager: true, isAdmin: false, isSuperadmin: false });
   });
 
+  it("does not count api-token:access as raid management (Admin holds it since 0010)", async () => {
+    roleRows = [{ scopes: ["userpermissions:edit", "api-token:access"] }];
+    accountRows = [{ discordId: "111" }];
+    const access = await resolveUserAccess("u1");
+    expect(access.scopes).toContain("api-token:access");
+    expect(access).toMatchObject({ isRaidManager: false, isAdmin: true });
+  });
+
   it("decides superadmin from the env on every call", async () => {
     accountRows = [{ discordId: "111" }];
     expect((await resolveUserAccess("u1")).isSuperadmin).toBe(false);

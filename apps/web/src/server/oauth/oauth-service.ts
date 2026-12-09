@@ -1,4 +1,5 @@
-import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, lt, or } from "drizzle-orm";
+import { logger } from "~/lib/logger";
 import { db } from "~/server/db";
 import { users } from "~/server/db/models/auth-schema";
 import {
@@ -6,11 +7,17 @@ import {
   oauthClients,
   oauthConnections,
   oauthTokens,
+  oauthToolCalls,
 } from "~/server/db/models/oauth-schema";
 import type { Scope } from "~/lib/scopes";
 import { can } from "~/lib/scopes";
 import { MCP_CONNECT_SCOPE } from "~/lib/mcp-scopes";
 import { resolveUserAccess } from "~/server/services/access-service";
+import {
+  METADATA_TTL_MS,
+  fetchClientMetadata,
+  isMetadataClientId,
+} from "~/server/oauth/client-metadata";
 import {
   ACCESS_TOKEN_TTL_SECONDS,
   AUTHORIZATION_CODE_TTL_SECONDS,
@@ -49,6 +56,45 @@ export async function registerClient(name: string, redirectUris: string[]) {
 
 export async function getClient(id: string) {
   return (await db.select().from(oauthClients).where(eq(oauthClients.id, id)).limit(1))[0] ?? null;
+}
+
+export type ResolvedClient = NonNullable<Awaited<ReturnType<typeof getClient>>>;
+
+/**
+ * The client behind a client_id at /authorize. A metadata document URL is fetched (again, once
+ * the stored copy is stale) and stored, so the token endpoint and the profile page can rely on the
+ * row; a registered client is just looked up.
+ */
+export async function resolveClient(
+  id: string,
+): Promise<{ ok: true; client: ResolvedClient } | { ok: false; reason: string }> {
+  if (!isMetadataClientId(id)) {
+    const client = await getClient(id);
+    return client
+      ? { ok: true, client }
+      : { ok: false, reason: "This app is not registered with Temple." };
+  }
+
+  const stored = await getClient(id);
+  if (stored?.fetchedAt && Date.now() - stored.fetchedAt.getTime() < METADATA_TTL_MS) {
+    return { ok: true, client: stored };
+  }
+  const fetched = await fetchClientMetadata(id);
+  if (!fetched.ok)
+    return { ok: false, reason: `Temple could not verify this app: ${fetched.reason}.` };
+
+  const values = {
+    name: fetched.metadata.name,
+    redirectUris: fetched.metadata.redirectUris,
+    metadataDocument: true,
+    fetchedAt: new Date(),
+  };
+  const [client] = await db
+    .insert(oauthClients)
+    .values({ id, ...values })
+    .onConflictDoUpdate({ target: oauthClients.id, set: values })
+    .returning();
+  return { ok: true, client: client! };
 }
 
 /** Records the user's consent as a new connection and returns a one-time code for it. */
@@ -104,6 +150,20 @@ async function revokeConnectionTokens(connectionId: string) {
     .where(and(eq(oauthTokens.connectionId, connectionId), isNull(oauthTokens.revokedAt)));
 }
 
+/**
+ * Ends a connection whose secrets were replayed. Revoking the connection, not just its current
+ * tokens, matters: an exchange or refresh racing this one may insert tokens after we look, and
+ * those die with the connection because every token check requires it to be live.
+ */
+async function revokeReplayedConnection(connectionId: string, reason: string) {
+  await db
+    .update(oauthConnections)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(oauthConnections.id, connectionId), isNull(oauthConnections.revokedAt)));
+  await revokeConnectionTokens(connectionId);
+  logger.warn({ connectionId, reason }, "MCP connection revoked after a replayed secret");
+}
+
 /** A live connection whose user may still connect MCP clients, or null. */
 async function usableConnection(connectionId: string, clientId?: string) {
   const [connection] = await db
@@ -140,11 +200,15 @@ export async function exchangeAuthorizationCode(input: {
   if (!spent) {
     // A code presented twice was probably intercepted: per OAuth 2.1 §4.1.3, revoke what it issued.
     const [reused] = await db
-      .select({ connectionId: oauthAuthorizationCodes.connectionId })
+      .select({
+        connectionId: oauthAuthorizationCodes.connectionId,
+        consumedAt: oauthAuthorizationCodes.consumedAt,
+      })
       .from(oauthAuthorizationCodes)
       .where(eq(oauthAuthorizationCodes.codeHash, codeHash))
       .limit(1);
-    if (reused) await revokeConnectionTokens(reused.connectionId);
+    if (reused?.consumedAt)
+      await revokeReplayedConnection(reused.connectionId, "authorization code");
     return {
       error: "invalid_grant",
       error_description: "authorization code is invalid or expired",
@@ -172,19 +236,29 @@ export async function refreshAccessToken(input: {
   clientId: string;
 }): Promise<TokenResponse | TokenError> {
   // Rotation: the presented refresh token is retired in the same statement that accepts it.
+  const refreshHash = hashSecret(input.refreshToken);
   const [spent] = await db
     .update(oauthTokens)
     .set({ revokedAt: new Date() })
     .where(
       and(
-        eq(oauthTokens.refreshTokenHash, hashSecret(input.refreshToken)),
+        eq(oauthTokens.refreshTokenHash, refreshHash),
         isNull(oauthTokens.revokedAt),
         gt(oauthTokens.refreshExpiresAt, new Date()),
       ),
     )
     .returning({ connectionId: oauthTokens.connectionId });
-  if (!spent)
+  if (!spent) {
+    // A retired refresh token presented again means one copy of it is in the wrong hands, and we
+    // cannot tell which: end the connection (OAuth 2.1 §4.3.1), so the user reconnects.
+    const [retired] = await db
+      .select({ connectionId: oauthTokens.connectionId, revokedAt: oauthTokens.revokedAt })
+      .from(oauthTokens)
+      .where(eq(oauthTokens.refreshTokenHash, refreshHash))
+      .limit(1);
+    if (retired?.revokedAt) await revokeReplayedConnection(retired.connectionId, "refresh token");
     return { error: "invalid_grant", error_description: "refresh token is invalid or expired" };
+  }
 
   const connection = await usableConnection(spent.connectionId, input.clientId);
   if (!connection) {
@@ -264,11 +338,16 @@ export async function revokeToken(token: string) {
     );
 }
 
+const RECENT_CALLS_PER_CONNECTION = 5;
+
+/** The user's live connections, each with its newest few tool calls, for the profile page. */
 export async function listConnections(userId: string) {
-  return db
+  const connections = await db
     .select({
       id: oauthConnections.id,
+      clientId: oauthClients.id,
       clientName: oauthClients.name,
+      metadataDocument: oauthClients.metadataDocument,
       scopes: oauthConnections.scopes,
       createdAt: oauthConnections.createdAt,
       lastUsedAt: oauthConnections.lastUsedAt,
@@ -277,6 +356,71 @@ export async function listConnections(userId: string) {
     .innerJoin(oauthClients, eq(oauthClients.id, oauthConnections.clientId))
     .where(and(eq(oauthConnections.userId, userId), isNull(oauthConnections.revokedAt)))
     .orderBy(desc(oauthConnections.createdAt));
+
+  // One small indexed query per connection, so a busy app cannot crowd a quiet one out.
+  return Promise.all(
+    connections.map(async ({ clientId, metadataDocument, ...c }) => ({
+      ...c,
+      verifiedDomain: metadataDocument ? new URL(clientId).host : null,
+      recentCalls: await db
+        .select({
+          tool: oauthToolCalls.tool,
+          ok: oauthToolCalls.ok,
+          createdAt: oauthToolCalls.createdAt,
+        })
+        .from(oauthToolCalls)
+        .where(eq(oauthToolCalls.connectionId, c.id))
+        .orderBy(desc(oauthToolCalls.createdAt))
+        .limit(RECENT_CALLS_PER_CONNECTION),
+    })),
+  );
+}
+
+const MAX_AUDIT_ARGUMENT_CHARS = 4_000;
+/** How long tool calls are kept. */
+export const AUDIT_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
+
+/**
+ * Records one MCP tool call in the audit log. Never throws: a failed audit write is logged, and
+ * the tool call it describes has already happened either way.
+ */
+export async function recordToolCall(entry: {
+  connectionId: string;
+  tool: string;
+  arguments: unknown;
+  ok: boolean;
+  error: string | null;
+  durationMs: number;
+}) {
+  const json = JSON.stringify(entry.arguments ?? null);
+  const args =
+    json.length > MAX_AUDIT_ARGUMENT_CHARS
+      ? { truncated: true, preview: json.slice(0, MAX_AUDIT_ARGUMENT_CHARS) }
+      : (entry.arguments ?? null);
+  try {
+    await db.insert(oauthToolCalls).values({
+      connectionId: entry.connectionId,
+      tool: entry.tool,
+      arguments: args,
+      ok: entry.ok,
+      error: entry.error?.slice(0, 1000) ?? null,
+      durationMs: entry.durationMs,
+    });
+    // Retention: keep the table small without a cron. Same index as the insert, so it is cheap.
+    await db
+      .delete(oauthToolCalls)
+      .where(
+        and(
+          eq(oauthToolCalls.connectionId, entry.connectionId),
+          lt(oauthToolCalls.createdAt, new Date(Date.now() - AUDIT_RETENTION_MS)),
+        ),
+      );
+  } catch (err) {
+    logger.error(
+      { err, connectionId: entry.connectionId, tool: entry.tool },
+      "MCP audit write failed",
+    );
+  }
 }
 
 /** Revokes one of the user's own connections and every token it issued. */

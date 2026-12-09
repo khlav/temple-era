@@ -35,6 +35,8 @@ export function authorizationServerMetadata(request: Request) {
     grant_types_supported: ["authorization_code", "refresh_token"],
     code_challenge_methods_supported: ["S256"],
     token_endpoint_auth_methods_supported: ["none"],
+    // An https client_id is fetched as its own metadata document (client-metadata.ts).
+    client_id_metadata_document_supported: true,
     revocation_endpoint_auth_methods_supported: ["none"],
     scopes_supported: MCP_SCOPES_SUPPORTED,
   };

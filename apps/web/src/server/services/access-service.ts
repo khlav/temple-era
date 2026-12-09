@@ -22,7 +22,9 @@ export const LEGACY_RAID_MANAGER_SCOPES: Scope[] = [
   SCOPE.CHARACTER_EDIT,
   SCOPE.SOFTRES_READ,
   SCOPE.TEMPLAR_ACCESS,
-  SCOPE.API_TOKEN_ACCESS,
+  // api-token:access is deliberately absent (TEMPLE-173): the Admin role carries it too since
+  // migration 0010, and holding a token is not raid management. Raid Managers still resolve true
+  // through the scopes above.
 ];
 export const LEGACY_ADMIN_SCOPES: Scope[] = [SCOPE.USERPERMISSIONS_EDIT];
 

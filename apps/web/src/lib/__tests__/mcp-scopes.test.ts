@@ -138,3 +138,28 @@ describe("consent levels", () => {
     ]);
   });
 });
+
+describe("offered levels (what the tools actually use)", () => {
+  const OFFERED = { raidlog: "edit", raidplan: "read", worldbuff: "read" } as const;
+
+  it("never offers more than a tool uses, nor an area no tool touches", () => {
+    const offered = grantableResources(RAID_MANAGER, OFFERED).map(({ resource, max }) => [
+      resource.key,
+      max,
+    ]);
+    expect(offered).toContainEqual(["raidlog", "edit"]);
+    expect(offered).toContainEqual(["raidplan", "read"]);
+    expect(offered.map(([key]) => key)).not.toContain("character");
+  });
+
+  it("caps a posted grant the same way", () => {
+    const grant = capConnectionGrant(
+      [SCOPE.RAIDLOG_EDIT, SCOPE.RAIDPLAN_EDIT, SCOPE.CHARACTER_READ],
+      RAID_MANAGER,
+      OFFERED,
+    );
+    expect(grant).toContain(SCOPE.RAIDLOG_EDIT);
+    expect(grant).not.toContain(SCOPE.RAIDPLAN_EDIT);
+    expect(grant).not.toContain(SCOPE.CHARACTER_READ);
+  });
+});

@@ -1,7 +1,7 @@
 import type { Scope } from "~/lib/scopes";
 import { parseScopeParam } from "~/lib/mcp-scopes";
 import { MCP_PATH, isValidCodeChallenge, redirectUriMatches } from "~/server/oauth/oauth-core";
-import { getClient } from "~/server/oauth/oauth-service";
+import { resolveClient } from "~/server/oauth/oauth-service";
 
 /*
  * Validates an /oauth/authorize request (TEMPLE-173). The consent page and its server actions
@@ -16,6 +16,8 @@ export type AuthorizeParams = Record<string, string | undefined>;
 export type ValidAuthorizeRequest = {
   clientId: string;
   clientName: string;
+  /** The domain that vouched for the client (metadata document), or null if self-registered. */
+  verifiedDomain: string | null;
   redirectUri: string;
   codeChallenge: string;
   state: string | undefined;
@@ -46,8 +48,9 @@ export async function validateAuthorizeRequest(
 ): Promise<AuthorizeValidation> {
   const clientId = params.client_id;
   if (!clientId) return { kind: "fatal", message: "The app did not say who it is (no client_id)." };
-  const client = await getClient(clientId);
-  if (!client) return { kind: "fatal", message: "This app is not registered with Temple." };
+  const resolved = await resolveClient(clientId);
+  if (!resolved.ok) return { kind: "fatal", message: resolved.reason };
+  const { client } = resolved;
 
   const redirectUri = params.redirect_uri;
   if (!redirectUri || !redirectUriMatches(redirectUri, client.redirectUris)) {
@@ -81,6 +84,7 @@ export async function validateAuthorizeRequest(
     request: {
       clientId,
       clientName: client.name,
+      verifiedDomain: client.metadataDocument ? new URL(client.id).host : null,
       redirectUri,
       codeChallenge: params.code_challenge!,
       state: params.state,

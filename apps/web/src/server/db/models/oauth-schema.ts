@@ -1,5 +1,15 @@
 import { sql } from "drizzle-orm";
-import { index, pgTableCreator, text, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTableCreator,
+  text,
+  timestamp,
+  uuid,
+  varchar,
+} from "drizzle-orm/pg-core";
 import { users } from "~/server/db/models/auth-schema";
 import { scopeEnum } from "~/server/db/models/access-schema";
 
@@ -12,14 +22,21 @@ import { scopeEnum } from "~/server/db/models/access-schema";
  *   the profile page lists and revokes. A request is served with these scopes intersected with the
  *   user's live scopes, so a role change takes effect on the next call.
  * - authorization_code / token: short-lived secrets, stored only as SHA-256 hashes.
+ * - tool_call: the audit log of what each connection did.
  */
 
 const tableCreator = pgTableCreator((name) => `oauth_${name}`);
 
 export const oauthClients = tableCreator("client", {
-  id: varchar("id", { length: 64 }).primaryKey(),
+  // A dynamically registered client's random id, or a Client ID Metadata Document's https URL.
+  id: text("id").primaryKey(),
   name: varchar("name", { length: 255 }).notNull(),
   redirectUris: text("redirect_uris").array().notNull(),
+  // True when `id` is a metadata document URL: the name and redirect URIs came from that URL,
+  // which the client's own domain serves, so the consent page can name the domain as verified.
+  metadataDocument: boolean("metadata_document").notNull().default(false),
+  // When the metadata document was last fetched; it is fetched again once stale.
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -32,7 +49,7 @@ export const oauthConnections = tableCreator(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    clientId: varchar("client_id", { length: 64 })
+    clientId: text("client_id")
       .notNull()
       .references(() => oauthClients.id, { onDelete: "cascade" }),
     scopes: scopeEnum("scopes")
@@ -75,4 +92,27 @@ export const oauthTokens = tableCreator(
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
   },
   (t) => [index("oauth_token__connection_idx").on(t.connectionId)],
+);
+
+/**
+ * Every MCP tool call: who (through the connection), what, with which arguments, and whether it
+ * worked. The profile page shows each connection's recent calls.
+ */
+export const oauthToolCalls = tableCreator(
+  "tool_call",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    connectionId: uuid("connection_id")
+      .notNull()
+      .references(() => oauthConnections.id, { onDelete: "cascade" }),
+    tool: varchar("tool", { length: 64 }).notNull(),
+    arguments: jsonb("arguments"),
+    ok: boolean("ok").notNull(),
+    error: text("error"),
+    durationMs: integer("duration_ms").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("oauth_tool_call__connection_created_idx").on(t.connectionId, t.createdAt)],
 );

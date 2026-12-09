@@ -575,9 +575,14 @@ on top of the NextAuth Discord login. Nothing about the site's own login changes
   PKCE S256, refresh_token rotated on every use), `POST /oauth/revoke` (RFC 7009). Issuer and
   resource are built from the request's own host, so previews advertise themselves.
 - **Who can connect:** holders of `api-token:access` (`MCP_CONNECT_SCOPE`), the same people who
-  can make a personal API token. Losing it ends every connection at the next request or refresh.
+  can make a personal API token: the Raid Manager and Admin system roles (Admin since
+  `drizzle/0010`). Losing it ends every connection at the next request or refresh.
+  `api-token:access` does not count towards the legacy `isRaidManager` flag, so Admins holding it
+  do not start resolving as raid managers.
 - **Per-connection limits:** the consent page offers None / Read / Edit per resource, capped at the
-  user's own level; `public:read` is always on. The grant is stored on `oauth_connection`, and
+  user's own level **and** at the highest level any tool uses (`MCP_OFFERED_LEVELS`), so nobody
+  grants an Edit no tool can use; `public:read` is always on. The server action re-caps whatever
+  the browser posts. The grant is stored on `oauth_connection`, and
   every request runs with `expand(grant) ∩ expand(live scopes)` (`~/lib/mcp-scopes.ts`), so a role
   change narrows connections at once. Capability gates are never granted to a connection.
 - **Tools** (`~/server/mcp/tools.ts`) wrap existing tRPC procedures. A request's `McpServer`
@@ -585,13 +590,26 @@ on top of the NextAuth Discord login. Nothing about the site's own login changes
   scope gate with a session holding only those scopes. `mcp-tools.test.ts` fails if a tool's
   declared scope differs from its procedure's gate. **Adding a tool:** add it to `MCP_TOOLS`
   with the procedure it calls.
+- **Client identity:** two ways. Dynamic registration (`POST /oauth/register`) gives a random
+  `tmcp_client_…` id; the consent page says the app *named itself*. Or the client uses an https URL
+  as its `client_id` (Client ID Metadata Documents, the MCP 2025-11-25 default): `/authorize`
+  fetches that JSON (`~/server/oauth/client-metadata.ts`), stores it on `oauth_client`
+  (`metadata_document`, `fetched_at`, refetched after 1h), and the consent page names the domain
+  as verified. The fetch is SSRF-fenced: https only, every address connected to must be public
+  (checked inside the socket's own DNS lookup, so rebinding cannot slip past), no redirects, 5s
+  timeout, 16 KB cap. A loopback document is therefore refused even in dev.
 - **Storage:** `oauth_client`, `oauth_connection`, `oauth_authorization_code`, `oauth_token`
   (`oauth-schema.ts`). Codes and tokens are stored only as SHA-256 hashes; a code or refresh
-  token is spent in one conditional UPDATE, and replaying a code revokes what it issued.
-- Users list and disconnect their own connections on the profile page (`profile.listMcpConnections`
-  / `revokeMcpConnection`).
-- Not yet: Client ID Metadata Documents (only dynamic registration), and audit logging of tool calls
-  beyond the consent log line.
+  token is spent in one conditional UPDATE. Replaying a spent code, or a rotated-out refresh
+  token, means a secret leaked: the whole connection is revoked (`revokeReplayedConnection`).
+- **Audit log:** every tool call is a row in `oauth_tool_call` (tool, arguments capped at 4,000
+  characters, ok/error, duration), written by `recordToolCall`. A failed audit write is logged and
+  never fails the call. Each insert prunes that connection's rows older than 90 days, so the table
+  stays small with no cron. Not granted to the `templar` SQL role.
+- Users list and disconnect their own connections, with each one's five latest calls, on the
+  profile page (`profile.listMcpConnections` / `revokeMcpConnection`).
+- `/mcp` answers CORS (`~/server/mcp/cors.ts`, any origin, no credentials: auth is a bearer token)
+  and exposes `WWW-Authenticate` so browser clients can find the authorization server.
 
 ## External REST API
 

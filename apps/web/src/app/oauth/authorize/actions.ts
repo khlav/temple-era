@@ -11,6 +11,7 @@ import {
   type ResourceLevel,
 } from "~/lib/mcp-scopes";
 import { auth, signIn } from "~/server/auth";
+import { MCP_OFFERED_LEVELS } from "~/server/mcp/tools";
 import { publicOrigin } from "~/server/oauth/oauth-core";
 import {
   redirectWith,
@@ -73,7 +74,11 @@ export async function approveAuthorizationAction(
     );
   }
 
-  const scopes = capConnectionGrant(scopesForLevels(levels), session.user.scopes);
+  const scopes = capConnectionGrant(
+    scopesForLevels(levels),
+    session.user.scopes,
+    MCP_OFFERED_LEVELS,
+  );
   const code = await approveAuthorization({
     userId: session.user.id,
     clientId: request.clientId,

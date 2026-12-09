@@ -39,6 +39,7 @@ type ResourceOption = {
 
 export function ConsentForm({
   clientName,
+  verifiedDomain,
   redirectHost,
   userName,
   params,
@@ -46,6 +47,7 @@ export function ConsentForm({
   initial,
 }: {
   clientName: string;
+  verifiedDomain: string | null;
   redirectHost: string;
   userName: string;
   params: AuthorizeParams;
@@ -61,6 +63,19 @@ export function ConsentForm({
         <span className="font-medium text-foreground">{clientName}</span> wants to act on Temple as{" "}
         <span className="font-medium text-foreground">{userName}</span>. Choose what it may do. It
         can never do more than you can, and you can disconnect it from your profile at any time.
+      </p>
+      <p className="text-xs text-muted-foreground">
+        {verifiedDomain ? (
+          <>
+            Verified: this app is published by{" "}
+            <span className="font-medium text-foreground">{verifiedDomain}</span>.
+          </>
+        ) : (
+          <>
+            This app named itself; Temple cannot confirm who publishes it. Only connect it if you
+            started this from an app you trust.
+          </>
+        )}
       </p>
 
       <div className="flex flex-col divide-y rounded-md border">

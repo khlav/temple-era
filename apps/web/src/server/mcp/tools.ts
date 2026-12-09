@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
-import { SCOPE, can, type Scope } from "~/lib/scopes";
+import { SCOPE, SCOPE_RESOURCES, can, type Scope } from "~/lib/scopes";
+import type { OfferedLevels, ResourceLevel } from "~/lib/mcp-scopes";
 import type { createCaller } from "~/server/api/root";
 
 /*
@@ -79,7 +80,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
     input: z.object({
       limit: z.number().int().min(1).max(RAID_LIST_LIMIT_MAX).default(25).describe("How many"),
     }),
-    run: async (caller, { limit }) => (await caller.raid.getRaids()).slice(0, limit),
+    run: (caller, { limit }) => caller.raid.getRaids({ limit }),
   }),
   tool({
     name: "get_raid",
@@ -153,6 +154,17 @@ export const MCP_TOOLS: readonly McpTool[] = [
     input: z.object({}),
     run: (caller) => caller.achievement.listAchievements(),
   }),
+  tool({
+    name: "list_roles",
+    title: "List roles",
+    description:
+      "The site's permission roles and the scopes each grants (None/Read/Edit per area), including the system roles.",
+    scope: SCOPE.USERPERMISSIONS_READ,
+    procedure: "user.listRoles",
+    readOnly: true,
+    input: z.object({}),
+    run: (caller) => caller.user.listRoles(),
+  }),
 
   // ── edits ──────────────────────────────────────────────────────────────────────────────────
   tool({
@@ -182,6 +194,19 @@ export const MCP_TOOLS: readonly McpTool[] = [
   }),
 ];
 
+/**
+ * Per resource, the highest level any tool needs. The consent page offers nothing above it, so a
+ * user never grants an Edit that no tool could use.
+ */
+export const MCP_OFFERED_LEVELS: OfferedLevels = Object.fromEntries(
+  SCOPE_RESOURCES.map((r) => {
+    // Tool gates compared exactly: this asks which gates exist, not what anyone holds.
+    const used = (gate: Scope | undefined) => MCP_TOOLS.some((t) => t.scope === gate);
+    const level: ResourceLevel = r.edit && used(r.edit) ? "edit" : used(r.read) ? "read" : "none";
+    return [r.key, level];
+  }),
+);
+
 /** The tools a connection holding these scopes may see and call. */
 export function toolsFor(scopes: readonly Scope[]): McpTool[] {
   return MCP_TOOLS.filter((t) => can(scopes, t.scope));
@@ -196,8 +221,21 @@ function asText(result: unknown): string {
     : text;
 }
 
-/** Registers on `server` only the tools these scopes allow. */
-export function registerMcpTools(server: McpServer, scopes: readonly Scope[], caller: Caller) {
+export type ToolCallRecord = {
+  tool: string;
+  arguments: unknown;
+  ok: boolean;
+  error: string | null;
+  durationMs: number;
+};
+
+/** Registers on `server` only the tools these scopes allow; `audit` hears about every call. */
+export function registerMcpTools(
+  server: McpServer,
+  scopes: readonly Scope[],
+  caller: Caller,
+  audit: (record: ToolCallRecord) => Promise<void> = async () => {},
+) {
   for (const t of toolsFor(scopes)) {
     server.registerTool(
       t.name,
@@ -212,11 +250,26 @@ export function registerMcpTools(server: McpServer, scopes: readonly Scope[], ca
         },
       },
       async (args: unknown) => {
+        const started = Date.now();
         try {
           const result = await t.run(caller, args as never);
+          await audit({
+            tool: t.name,
+            arguments: args,
+            ok: true,
+            error: null,
+            durationMs: Date.now() - started,
+          });
           return { content: [{ type: "text" as const, text: asText(result) }] };
         } catch (error) {
           const message = error instanceof Error ? error.message : "Tool failed";
+          await audit({
+            tool: t.name,
+            arguments: args,
+            ok: false,
+            error: message,
+            durationMs: Date.now() - started,
+          });
           return { content: [{ type: "text" as const, text: message }], isError: true };
         }
       },

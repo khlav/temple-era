@@ -242,6 +242,7 @@ export const CAPABILITY_DOMAINS: CapabilityDomain[] = [
       "oauth_connection",
       "oauth_authorization_code",
       "oauth_token",
+      "oauth_tool_call",
     ],
     read: {
       rest: ["GET /api/v1/me"],

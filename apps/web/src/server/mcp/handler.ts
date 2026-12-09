@@ -3,7 +3,7 @@ import { withMcpAuth } from "mcp-handler";
 import { can, type Scope } from "~/lib/scopes";
 import { MCP_CONNECT_SCOPE, effectiveConnectionScopes } from "~/lib/mcp-scopes";
 import { createDiscordRouteCaller } from "~/server/api/discord-trpc-caller";
-import { verifyAccessToken } from "~/server/oauth/oauth-service";
+import { recordToolCall, verifyAccessToken } from "~/server/oauth/oauth-service";
 import { resolveUserAccess } from "~/server/services/access-service";
 import { registerMcpTools } from "~/server/mcp/tools";
 
@@ -79,7 +79,9 @@ export function buildMcpServer(authInfo: AuthInfo | undefined): McpServer {
   const extra = authInfo?.extra as McpAuthExtra | undefined;
   if (!authInfo || !extra) return server;
   const scopes = authInfo.scopes as Scope[];
-  registerMcpTools(server, scopes, createConnectionCaller(extra, scopes));
+  registerMcpTools(server, scopes, createConnectionCaller(extra, scopes), (record) =>
+    recordToolCall({ connectionId: extra.connectionId, ...record }),
+  );
   return server;
 }
 

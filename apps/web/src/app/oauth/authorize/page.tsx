@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { can } from "~/lib/scopes";
 import { MCP_CONNECT_SCOPE, grantableResources, initialLevels } from "~/lib/mcp-scopes";
 import { auth } from "~/server/auth";
+import { MCP_OFFERED_LEVELS } from "~/server/mcp/tools";
 import { publicOrigin } from "~/server/oauth/oauth-core";
 import { validateAuthorizeRequest, type AuthorizeParams } from "~/server/oauth/authorize-request";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
@@ -55,29 +56,32 @@ export default async function AuthorizePage({
     return (
       <Shell title={`Connect ${request.clientName} to Temple`}>
         <p className="text-sm text-muted-foreground">
-          Connecting apps is available to raid managers. Ask an officer if you need it.
+          Connecting apps is available to raid managers and admins. Ask an officer if you need it.
         </p>
       </Shell>
     );
   }
 
-  const resources = grantableResources(session.user.scopes).map(({ resource, max }) => ({
-    key: resource.key,
-    label: resource.label,
-    readDescription: resource.readDescription,
-    editDescription: resource.editDescription,
-    max,
-  }));
+  const resources = grantableResources(session.user.scopes, MCP_OFFERED_LEVELS).map(
+    ({ resource, max }) => ({
+      key: resource.key,
+      label: resource.label,
+      readDescription: resource.readDescription,
+      editDescription: resource.editDescription,
+      max,
+    }),
+  );
 
   return (
     <Shell title={`Connect ${request.clientName} to Temple`}>
       <ConsentForm
         clientName={request.clientName}
+        verifiedDomain={request.verifiedDomain}
         redirectHost={new URL(request.redirectUri).host}
         userName={session.user.name ?? "you"}
         params={params}
         resources={resources}
-        initial={initialLevels(request.requestedScopes, session.user.scopes)}
+        initial={initialLevels(request.requestedScopes, session.user.scopes, MCP_OFFERED_LEVELS)}
       />
     </Shell>
   );

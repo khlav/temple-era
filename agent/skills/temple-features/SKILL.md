@@ -221,12 +221,13 @@ Attendance reports, Achievements. These need a permission:
 
 ### Connecting an AI app (MCP)
 
-Raid managers can connect an AI app that speaks MCP (Claude, for example) to `https://www.temple-era.com/mcp`.
-The app opens a Temple page: sign in with Discord as usual, then pick **None**, **Read** or **Edit** for each
-area. It can never do more than the person who connected it, and public data is always included. It can
-search characters and raids, read attendance, raids, raid plans and world buffs, and, if allowed Edit,
-refresh a raid log or set a character's alts. Connected apps are listed on the **Profile** page, where each
-can be disconnected.
+Raid managers and admins can connect an AI app that speaks MCP (Claude, for example) to
+`https://www.temple-era.com/mcp`. The app opens a Temple page: sign in with Discord as usual, then pick
+**None**, **Read** or **Edit** for each area. It can never do more than the person who connected it, and
+public data is always included. The page says whether Temple could verify who publishes the app. It can
+search characters and raids, read attendance, raids, raid plans, world buffs and (for admins) roles, and, if
+allowed Edit, refresh a raid log or set a character's alts. Connected apps are listed on the **Profile**
+page with what each did recently, and each can be disconnected there.
 
 ### Attendance: cancelled raids count for everyone
 

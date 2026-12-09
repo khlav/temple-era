@@ -48,7 +48,14 @@ export function McpConnectionsCard() {
         {connections.map((c) => (
           <div key={c.id} className="flex items-center justify-between gap-4 py-3 first:pt-0">
             <div className="min-w-0">
-              <div className="truncate text-sm font-medium">{c.clientName}</div>
+              <div className="truncate text-sm font-medium">
+                {c.clientName}
+                {c.verifiedDomain ? (
+                  <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                    {c.verifiedDomain}
+                  </span>
+                ) : null}
+              </div>
               <div className="text-xs text-muted-foreground">
                 {describeGrant(c.scopes.filter((s) => s !== SCOPE.PUBLIC_READ))}
               </div>
@@ -56,6 +63,16 @@ export function McpConnectionsCard() {
                 Connected {new Date(c.createdAt).toLocaleDateString()}
                 {c.lastUsedAt ? ` · last used ${new Date(c.lastUsedAt).toLocaleDateString()}` : ""}
               </div>
+              {c.recentCalls.length > 0 ? (
+                <ul className="mt-1 text-xs text-muted-foreground">
+                  {c.recentCalls.map((call, i) => (
+                    <li key={i} className={call.ok ? undefined : "text-destructive"}>
+                      {call.tool} · {new Date(call.createdAt).toLocaleString()}
+                      {call.ok ? "" : " · failed"}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </div>
             <Button
               size="sm"
