@@ -687,6 +687,11 @@ export const raidPlanRouter = createTRPCRouter({
       }
 
       const planId = await getRaidPlanIdForEncounter(ctx.db, input.encounterId);
+      // Returned so a caller that switches groups as a step (MCP's encounter moves) can undo it.
+      const [before] = await ctx.db
+        .select({ useDefaultGroups: raidPlanEncounters.useDefaultGroups })
+        .from(raidPlanEncounters)
+        .where(eq(raidPlanEncounters.id, input.encounterId));
       const result = await ctx.db
         .update(raidPlanEncounters)
         .set(updates)
@@ -712,17 +717,20 @@ export const raidPlanRouter = createTRPCRouter({
         await ctx.db.delete(raidPlanEncounterAASlots).where(and(...conditions));
       }
 
-      // Seed encounter assignments from defaults when toggling custom groups on. The encounter row
-      // is locked for the check and the copy, so two toggles at once (two MCP moves in parallel,
-      // a double click) cannot both find it empty and copy the roster twice.
-      if (input.useDefaultGroups === false) {
+      // Seed encounter assignments from defaults when toggling custom groups on. The plan row is
+      // locked for the check and the copy, so two toggles at once (two MCP moves in parallel, a
+      // double click) cannot both find it empty and copy the roster twice. The plan row, not the
+      // encounter's: the version triggers lock the plan row, so taking it first keeps one lock
+      // order for every raid-plan edit and cannot deadlock against them.
+      if (input.useDefaultGroups === false && planId) {
         await ctx.db.transaction(async (tx) => {
-          const [encounter] = await tx
-            .select({ raidPlanId: raidPlanEncounters.raidPlanId })
-            .from(raidPlanEncounters)
-            .where(eq(raidPlanEncounters.id, input.encounterId))
-            .for("update");
-          if (!encounter) return;
+          const [locked] = await tx
+            .select({ id: raidPlans.id })
+            .from(raidPlans)
+            .where(eq(raidPlans.id, planId))
+            .for("no key update");
+          if (!locked) return;
+          const encounter = { raidPlanId: planId };
 
           const existing = await tx
             .select({ id: raidPlanEncounterAssignments.id })
@@ -757,7 +765,7 @@ export const raidPlanRouter = createTRPCRouter({
         await touchRaidPlanActor(ctx.db, planId, ctx.session.user.id);
       }
 
-      return { success: true };
+      return { success: true, wasUsingDefaultGroups: before?.useDefaultGroups ?? null };
     }),
 
   /**

@@ -57,10 +57,28 @@ const aaSlotTarget = z.object({
  * An encounter's own group edits only show once it stops using the plan's default groups. Turning
  * that off is what the planner does when someone edits an encounter's groups: the first time, it
  * copies the defaults in as the starting point. An encounter already on its own groups is left as
- * it is.
+ * it is. If the edit then fails and this call made the switch, it is switched back, so a refused
+ * edit leaves the encounter following the defaults as before.
  */
-async function switchToOwnGroups(caller: Caller, encounterId: string) {
-  await caller.raidPlan.updateEncounter({ encounterId, useDefaultGroups: false });
+async function editEncounterGroups<T>(
+  caller: Caller,
+  encounterId: string,
+  edit: () => Promise<T>,
+): Promise<T> {
+  const { wasUsingDefaultGroups } = await caller.raidPlan.updateEncounter({
+    encounterId,
+    useDefaultGroups: false,
+  });
+  try {
+    return await edit();
+  } catch (err) {
+    if (wasUsingDefaultGroups) {
+      await caller.raidPlan
+        .updateEncounter({ encounterId, useDefaultGroups: true })
+        .catch(() => {});
+    }
+    throw err;
+  }
 }
 
 type RaidPlan = Awaited<ReturnType<Caller["raidPlan"]["getById"]>>;
@@ -382,8 +400,9 @@ export const MCP_TOOLS: readonly McpTool[] = [
         targetPosition: group === null || position === null ? null : position - 1,
       };
       if (!encounterId) return caller.raidPlan.moveCharacter(target);
-      await switchToOwnGroups(caller, encounterId);
-      return caller.raidPlan.moveEncounterCharacter({ encounterId, ...target });
+      return editEncounterGroups(caller, encounterId, () =>
+        caller.raidPlan.moveEncounterCharacter({ encounterId, ...target }),
+      );
     },
   }),
   tool({
@@ -401,8 +420,9 @@ export const MCP_TOOLS: readonly McpTool[] = [
     }),
     run: async (caller, { encounterId, ...pair }) => {
       if (!encounterId) return caller.raidPlan.swapCharacters(pair);
-      await switchToOwnGroups(caller, encounterId);
-      return caller.raidPlan.swapEncounterCharacters({ encounterId, ...pair });
+      return editEncounterGroups(caller, encounterId, () =>
+        caller.raidPlan.swapEncounterCharacters({ encounterId, ...pair }),
+      );
     },
   }),
   tool({
