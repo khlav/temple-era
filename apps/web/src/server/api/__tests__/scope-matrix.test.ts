@@ -37,6 +37,13 @@ const scopeValue = (name: string): Scope => {
 
 type Gate = { where: string; kind: "read" | "write"; scope: Scope };
 
+/**
+ * Queries that write. They gate on edit like a mutation: a read-only grant must never reach them.
+ * importAndGetRaidLogByRaidLogId re-imports the WCL report and rewrites the log, its attendees and
+ * characters; it is a query only because raidlog-loader drives it with useQuery.
+ */
+const WRITING_QUERIES = new Set(["server/api/routers/raidlog.ts:importAndGetRaidLogByRaidLogId"]);
+
 /** Every `name: scopedProcedure(SCOPE.X)…query|mutation` in the tRPC routers. */
 function procedureGates(): Gate[] {
   const gates: Gate[] = [];
@@ -49,9 +56,16 @@ function procedureGates(): Gate[] {
     for (const m of source.matchAll(PROC)) {
       const end = Math.min(source.length, ...starts.filter((i) => i > m.index));
       const body = source.slice(m.index, end);
-      const kind = /\.query\(/.test(body) ? "read" : /\.mutation\(/.test(body) ? "write" : null;
-      if (!kind) throw new Error(`${rel(file)}:${m[1]} is neither a query nor a mutation`);
-      gates.push({ where: `${rel(file)}:${m[1]}`, kind, scope: scopeValue(m[2]!) });
+      const where = `${rel(file)}:${m[1]}`;
+      const kind = WRITING_QUERIES.has(where)
+        ? "write"
+        : /\.query\(/.test(body)
+          ? "read"
+          : /\.mutation\(/.test(body)
+            ? "write"
+            : null;
+      if (!kind) throw new Error(`${where} is neither a query nor a mutation`);
+      gates.push({ where, kind, scope: scopeValue(m[2]!) });
     }
   }
   return gates;
@@ -133,11 +147,25 @@ describe("scope guards", () => {
 
 // ── Permission matrix ──────────────────────────────────────────────────────────────────────────
 
-/** The scope a gate required before TEMPLE-174. */
-function legacyScope(scope: Scope): string {
-  if (scope === SCOPE.SOFTRES_READ) return "softres:access";
-  const resource = SCOPE_RESOURCES.find((r) => r.read === scope || r.edit === scope);
-  return resource?.edit ? `${resource.key}:manage` : scope;
+/**
+ * The scope every gate required on main before TEMPLE-174, recorded from that source and frozen.
+ * Comparing against it, rather than a name derived from the gate's current scope, is what catches a
+ * gate that moved to another resource. A gate added after TEMPLE-174 has no entry; the guards above
+ * cover it.
+ */
+const BEFORE: Record<string, string[]> = JSON.parse(
+  readFileSync(join(__dirname, "fixtures/scope-gates-before-temple-174.json"), "utf8"),
+);
+
+/** Each current gate paired with the scope the same gate required before TEMPLE-174. */
+function gatesWithBaseline(): { gate: Gate; before: string }[] {
+  const seen = new Map<string, number>();
+  return ALL_GATES.flatMap((gate) => {
+    const i = seen.get(gate.where) ?? 0;
+    seen.set(gate.where, i + 1);
+    const before = BEFORE[gate.where]?.[i];
+    return before ? [{ gate, before }] : [];
+  });
 }
 
 /** What 0008 turns a legacy role array into. */
@@ -184,14 +212,25 @@ describe("permission matrix", () => {
     expect(LEGACY_ROLES.Admin).toEqual(["userpermissions:manage"]);
   });
 
+  it("still finds every gate the pre-TEMPLE-174 baseline records", () => {
+    // Otherwise a renamed or unparsed gate would silently drop out of the comparison below.
+    const found = new Set(gatesWithBaseline().map(({ gate, before }) => `${gate.where}|${before}`));
+    const missing = Object.entries(BEFORE).flatMap(([where, scopes]) =>
+      scopes.filter((s) => !found.has(`${where}|${s}`)).map((s) => `${where} → ${s}`),
+    );
+    expect(missing).toEqual([]);
+  });
+
   it.each(Object.entries(LEGACY_ROLES))(
     "%s keeps exactly its pre-TEMPLE-174 access on every gate",
     (_role, legacy) => {
       const scopes = effective(legacy);
-      const changed = ALL_GATES.filter(
-        (g) => legacy.includes(legacyScope(g.scope)) !== can(scopes, g.scope),
+      const changed = gatesWithBaseline().filter(
+        ({ gate, before }) => legacy.includes(before) !== can(scopes, gate.scope),
       );
-      expect(changed.map((g) => `${g.where} → ${g.scope}`)).toEqual([]);
+      expect(
+        changed.map(({ gate, before }) => `${gate.where}: was ${before}, now ${gate.scope}`),
+      ).toEqual([]);
     },
   );
 

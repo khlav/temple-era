@@ -226,10 +226,12 @@ See `src/` for the directory layout — organized by feature under `components/`
   - `public:read` is everything public. Every user holds it by default (`DEFAULT_MEMBER_SCOPES`),
     and logged-out visitors are treated as holding it. It is never assigned to a role.
 - **Check with `can(holder, SCOPE.X)`**, never `scopes.includes(...)`: `can` applies the implied
-  scopes. Gate a query on `SCOPE.X_READ` and a mutation on `SCOPE.X_EDIT`.
+  scopes. Gate a query on `SCOPE.X_READ` and a mutation on `SCOPE.X_EDIT`. **A query that writes**
+  (e.g. `importAndGetRaidLogByRaidLogId`, which re-imports a report) gates on edit and is listed in
+  the test's `WRITING_QUERIES`.
   `src/server/api/__tests__/scope-matrix.test.ts` fails on a raw check, on a query gated at edit or
-  a mutation gated at read, and on any role whose access on any gate differs from before
-  TEMPLE-174.
+  a mutation gated at read, and on any role whose access on any gate differs from the frozen
+  pre-TEMPLE-174 baseline (`__tests__/fixtures/scope-gates-before-temple-174.json`).
 - Site pages and nav still gate on the **edit** level (e.g. `/raid-manager` needs
   `raidplan:edit`): read-only grants work through tRPC queries and v1 GETs, but no page offers a
   read-only view yet.
