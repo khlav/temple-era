@@ -600,6 +600,11 @@ on top of the NextAuth Discord login. Nothing about the site's own login changes
   encounter to its own groups (`updateEncounter`, which seeds them from the defaults once, under a
   lock on the plan row) and switches it back if the edit fails. No tool deletes plans or edits
   templates.
+- **World-buff tools:** `list_world_buff_queue` (`worldBuff.getAll`, filtered by item/state in the
+  tool) gives the `statusId`s; edits `schedule_world_buff`, `update_world_buff_assignment`,
+  `cancel_world_buff_assignment`, `set_world_buff_state`, and `update_world_buff_entry`, which
+  calls up to four procedures (head switch first, so a refusal leaves the rest untouched). No
+  tool adds or deletes queue entries: `submitAvailability` is self-service for the signed-in user.
 - **Client identity:** two ways. Dynamic registration (`POST /oauth/register`) gives a random
   `tmcp_client_…` id; the consent page says the app *named itself*. Or the client uses an https URL
   as its `client_id` (Client ID Metadata Documents, the MCP 2025-11-25 default): `/authorize`

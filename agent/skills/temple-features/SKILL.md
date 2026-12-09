@@ -231,7 +231,10 @@ search characters and raids, read attendance, raids, raid plans, world buffs and
 allowed Edit, refresh a raid log or set a character's alts. It can also read the raid templates and a plan's
 AA slots, and with Edit on raid plans: create a plan from a scheduled raid (signups placed in their Raid Helper
 groups, like the planner's import), make a plan public or private, move or swap characters in groups, and put
-characters in or out of AA slots. It cannot delete plans or change templates. Someone an admin has given the **SQL reporting**
+characters in or out of AA slots. It cannot delete plans or change templates. It can see the world-buff
+queue (who is waiting for which head or heart), and with Edit on world buffs: schedule, reschedule or cancel
+a turn-in, mark one dropped, and change an entry's queue type, notes or inactive flag, or switch it between
+Onyxia's and Nefarian's Head. It cannot add or remove queue entries. Someone an admin has given the **SQL reporting**
 permission can also let an app run read-only SQL over the same reporting tables Templar uses. Connected apps are listed on the **Profile**
 page with what each did recently, and each can be disconnected there.
 
