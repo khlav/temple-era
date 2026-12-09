@@ -541,14 +541,51 @@ export const MCP_TOOLS: readonly McpTool[] = [
       inactive: z.boolean().optional(),
       item: worldBuffItem.optional(),
     }),
-    // The head switch goes first: it is the change most likely to be refused (wrong buff, or
-    // already queued for the other head), and refusing it then leaves the rest untouched.
+    // Each field is its own procedure, so this is not one transaction. Fields already at the
+    // asked value are skipped, which makes a retry with the same arguments safe, and a failure
+    // names the fields already saved. The head switch goes first: it is the change most likely to
+    // be refused (wrong buff, or already queued for the other head), and refusing it then leaves
+    // the rest untouched.
     run: async (caller, { statusId, queueType, notes, inactive, item }) => {
-      if (item) await caller.worldBuff.updateItem({ statusId, item });
-      if (queueType) await caller.worldBuff.updateQueueType({ statusId, queueType });
-      if (notes !== undefined) await caller.worldBuff.updateNotes({ statusId, notes });
-      if (inactive !== undefined) await caller.worldBuff.setInactive({ statusId, inactive });
-      return (await caller.worldBuff.getAll()).find((row) => row.id === statusId) ?? null;
+      const entry = async () =>
+        (await caller.worldBuff.getAll()).find((row) => row.id === statusId);
+      const current = await entry();
+      if (!current) throw new Error("World-buff queue entry not found");
+      const steps: [string, boolean, () => Promise<unknown>][] = [
+        [
+          "item",
+          !!item && item !== current.item,
+          () => caller.worldBuff.updateItem({ statusId, item: item! }),
+        ],
+        [
+          "queueType",
+          !!queueType && queueType !== current.queueType,
+          () => caller.worldBuff.updateQueueType({ statusId, queueType: queueType! }),
+        ],
+        [
+          "notes",
+          notes !== undefined && notes !== current.notes,
+          () => caller.worldBuff.updateNotes({ statusId, notes: notes! }),
+        ],
+        [
+          "inactive",
+          inactive !== undefined && inactive !== !!current.markedInactiveAt,
+          () => caller.worldBuff.setInactive({ statusId, inactive: inactive! }),
+        ],
+      ];
+      const saved: string[] = [];
+      for (const [field, needed, apply] of steps) {
+        if (!needed) continue;
+        try {
+          await apply();
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          const done = saved.length ? `${saved.join(", ")} already saved` : "nothing saved";
+          throw new Error(`Could not change ${field} (${done}): ${message}`);
+        }
+        saved.push(field);
+      }
+      return (await entry()) ?? null;
     },
   }),
 ];
