@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { api, type RouterOutputs } from "~/trpc/react";
 import { MRTCodec } from "~/lib/mrt-codec";
+import { signupsToPlanCharacters } from "~/lib/raid-plan-signup-import";
 import { useToast } from "~/hooks/use-toast";
 import { useSession } from "next-auth/react";
 import { WOW_SERVERS, VALID_WRITE_IN_CLASSES } from "./constants";
@@ -312,45 +313,7 @@ function CharacterMatchingDialog({
   const handleCreatePlan = useCallback(() => {
     if (!eventId || !eventDetails || !matchResults || !effectiveZone) return;
 
-    // Build characters array from match results (excluding absent signups)
-    const characters = matchResults
-      .filter((r) => {
-        const lowerClass = r.className.toLowerCase();
-        return lowerClass !== "absent" && lowerClass !== "absence";
-      })
-      .map((r) => {
-        // Convert partyId/slotId from 1-indexed to 0-indexed
-        // Groups 9+ are bench (null group and position)
-        const defaultGroup = r.partyId !== null && r.partyId <= 8 ? r.partyId - 1 : null;
-        const defaultPosition = defaultGroup !== null && r.slotId !== null ? r.slotId - 1 : null;
-
-        // Use matched character name if available, otherwise use discord name
-        const characterName =
-          r.status === "matched" && r.matchedCharacter
-            ? r.matchedCharacter.characterName
-            : r.discordName;
-
-        const characterId =
-          r.status === "matched" && r.matchedCharacter ? r.matchedCharacter.characterId : null;
-
-        // For unmatched characters, pass their RaidHelper class as writeInClass
-        // Only allow valid WoW classes and recognized RaidHelper statuses (Bench, Tentative, Late)
-        const normalizedClass = r.className
-          ? r.className.charAt(0).toUpperCase() + r.className.slice(1).toLowerCase()
-          : null;
-        const writeInClass =
-          !characterId && normalizedClass && VALID_WRITE_IN_CLASSES.has(normalizedClass)
-            ? normalizedClass
-            : null;
-
-        return {
-          characterId,
-          characterName,
-          defaultGroup,
-          defaultPosition,
-          writeInClass,
-        };
-      });
+    const characters = signupsToPlanCharacters(matchResults, VALID_WRITE_IN_CLASSES);
 
     createPlanMutation.mutate({
       raidHelperEventId: eventId,
