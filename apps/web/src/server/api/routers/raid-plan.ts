@@ -687,6 +687,11 @@ export const raidPlanRouter = createTRPCRouter({
       }
 
       const planId = await getRaidPlanIdForEncounter(ctx.db, input.encounterId);
+      // Returned so a caller that switches groups as a step (MCP's encounter moves) can undo it.
+      const [before] = await ctx.db
+        .select({ useDefaultGroups: raidPlanEncounters.useDefaultGroups })
+        .from(raidPlanEncounters)
+        .where(eq(raidPlanEncounters.id, input.encounterId));
       const result = await ctx.db
         .update(raidPlanEncounters)
         .set(updates)
@@ -712,50 +717,55 @@ export const raidPlanRouter = createTRPCRouter({
         await ctx.db.delete(raidPlanEncounterAASlots).where(and(...conditions));
       }
 
-      // Seed encounter assignments from defaults when toggling custom groups on
-      if (input.useDefaultGroups === false) {
-        const existing = await ctx.db
-          .select({ id: raidPlanEncounterAssignments.id })
-          .from(raidPlanEncounterAssignments)
-          .where(eq(raidPlanEncounterAssignments.encounterId, input.encounterId))
-          .limit(1);
+      // Seed encounter assignments from defaults when toggling custom groups on. The plan row is
+      // locked for the check and the copy, so two toggles at once (two MCP moves in parallel, a
+      // double click) cannot both find it empty and copy the roster twice. The plan row, not the
+      // encounter's: the version triggers lock the plan row, so taking it first keeps one lock
+      // order for every raid-plan edit and cannot deadlock against them.
+      if (input.useDefaultGroups === false && planId) {
+        await ctx.db.transaction(async (tx) => {
+          const [locked] = await tx
+            .select({ id: raidPlans.id })
+            .from(raidPlans)
+            .where(eq(raidPlans.id, planId))
+            .for("no key update");
+          if (!locked) return;
+          const encounter = { raidPlanId: planId };
 
-        if (existing.length === 0) {
-          const encounter = await ctx.db
-            .select({ raidPlanId: raidPlanEncounters.raidPlanId })
-            .from(raidPlanEncounters)
-            .where(eq(raidPlanEncounters.id, input.encounterId))
+          const existing = await tx
+            .select({ id: raidPlanEncounterAssignments.id })
+            .from(raidPlanEncounterAssignments)
+            .where(eq(raidPlanEncounterAssignments.encounterId, input.encounterId))
             .limit(1);
+          if (existing.length > 0) return;
 
-          if (encounter.length > 0) {
-            const planChars = await ctx.db
-              .select({
-                id: raidPlanCharacters.id,
-                defaultGroup: raidPlanCharacters.defaultGroup,
-                defaultPosition: raidPlanCharacters.defaultPosition,
-              })
-              .from(raidPlanCharacters)
-              .where(eq(raidPlanCharacters.raidPlanId, encounter[0]!.raidPlanId));
+          const planChars = await tx
+            .select({
+              id: raidPlanCharacters.id,
+              defaultGroup: raidPlanCharacters.defaultGroup,
+              defaultPosition: raidPlanCharacters.defaultPosition,
+            })
+            .from(raidPlanCharacters)
+            .where(eq(raidPlanCharacters.raidPlanId, encounter.raidPlanId));
 
-            if (planChars.length > 0) {
-              await ctx.db.insert(raidPlanEncounterAssignments).values(
-                planChars.map((c) => ({
-                  encounterId: input.encounterId,
-                  planCharacterId: c.id,
-                  groupNumber: c.defaultGroup,
-                  position: c.defaultPosition,
-                })),
-              );
-            }
+          if (planChars.length > 0) {
+            await tx.insert(raidPlanEncounterAssignments).values(
+              planChars.map((c) => ({
+                encounterId: input.encounterId,
+                planCharacterId: c.id,
+                groupNumber: c.defaultGroup,
+                position: c.defaultPosition,
+              })),
+            );
           }
-        }
+        });
       }
 
       if (planId) {
         await touchRaidPlanActor(ctx.db, planId, ctx.session.user.id);
       }
 
-      return { success: true };
+      return { success: true, wasUsingDefaultGroups: before?.useDefaultGroups ?? null };
     }),
 
   /**

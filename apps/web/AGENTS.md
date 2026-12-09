@@ -590,6 +590,16 @@ on top of the NextAuth Discord login. Nothing about the site's own login changes
   scope gate with a session holding only those scopes. `mcp-tools.test.ts` fails if a tool's
   declared scope differs from its procedure's gate. **Adding a tool:** add it to `MCP_TOOLS`
   with the procedure it calls.
+- **Raid-plan tools:** reads `list_raid_templates`, `get_raid_template` and `list_aa_slots` (slot
+  names parsed from the plan's AA templates, with who is in each); edits `create_raid_plan`,
+  `set_raid_plan_public`, `move_plan_character`, `swap_plan_characters`, `assign_aa_slot`,
+  `remove_from_aa_slot`. Groups and positions are 1-based in the tools, 0-based in the procedures.
+  `create_raid_plan` chains `raidHelper.getEventDetails` → `matchSignupsToCharacters` →
+  `raidPlan.create` with the planner's own roster mapping (`~/lib/raid-plan-signup-import.ts`), and
+  after a clone runs `applyAACarryForward`. An encounter-level move or swap first switches the
+  encounter to its own groups (`updateEncounter`, which seeds them from the defaults once, under a
+  lock on the plan row) and switches it back if the edit fails. No tool deletes plans or edits
+  templates.
 - **Client identity:** two ways. Dynamic registration (`POST /oauth/register`) gives a random
   `tmcp_client_…` id; the consent page says the app *named itself*. Or the client uses an https URL
   as its `client_id` (Client ID Metadata Documents, the MCP 2025-11-25 default): `/authorize`
