@@ -332,17 +332,22 @@ export const MCP_TOOLS: readonly McpTool[] = [
       });
       // Cloning copies templates and settings only; the planner then offers this step to carry
       // AA assignments over for raiders who are coming again. Do it, as the description says.
-      const carried = cloneFromPlanId
-        ? await caller.raidPlan.applyAACarryForward({
+      // The plan exists by now, so a failure here must not hide it: report it alongside the id.
+      let carry: { aaSlotsCarriedForward?: number; aaCarryForwardError?: string } = {};
+      if (cloneFromPlanId) {
+        try {
+          const carried = await caller.raidPlan.applyAACarryForward({
             sourcePlanId: cloneFromPlanId,
             targetPlanId: plan.id,
-          })
-        : null;
-      return {
-        planId: plan.id,
-        signups: signups.length,
-        ...(carried ? { aaSlotsCarriedForward: carried.slotsCreated } : {}),
-      };
+          });
+          carry = { aaSlotsCarriedForward: carried.slotsCreated };
+        } catch (err) {
+          carry = {
+            aaCarryForwardError: `The plan was created, but AA assignments were not carried over: ${err instanceof Error ? err.message : String(err)}`,
+          };
+        }
+      }
+      return { planId: plan.id, signups: signups.length, ...carry };
     },
   }),
   tool({

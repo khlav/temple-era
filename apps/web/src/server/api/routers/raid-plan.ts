@@ -712,43 +712,45 @@ export const raidPlanRouter = createTRPCRouter({
         await ctx.db.delete(raidPlanEncounterAASlots).where(and(...conditions));
       }
 
-      // Seed encounter assignments from defaults when toggling custom groups on
+      // Seed encounter assignments from defaults when toggling custom groups on. The encounter row
+      // is locked for the check and the copy, so two toggles at once (two MCP moves in parallel,
+      // a double click) cannot both find it empty and copy the roster twice.
       if (input.useDefaultGroups === false) {
-        const existing = await ctx.db
-          .select({ id: raidPlanEncounterAssignments.id })
-          .from(raidPlanEncounterAssignments)
-          .where(eq(raidPlanEncounterAssignments.encounterId, input.encounterId))
-          .limit(1);
-
-        if (existing.length === 0) {
-          const encounter = await ctx.db
+        await ctx.db.transaction(async (tx) => {
+          const [encounter] = await tx
             .select({ raidPlanId: raidPlanEncounters.raidPlanId })
             .from(raidPlanEncounters)
             .where(eq(raidPlanEncounters.id, input.encounterId))
+            .for("update");
+          if (!encounter) return;
+
+          const existing = await tx
+            .select({ id: raidPlanEncounterAssignments.id })
+            .from(raidPlanEncounterAssignments)
+            .where(eq(raidPlanEncounterAssignments.encounterId, input.encounterId))
             .limit(1);
+          if (existing.length > 0) return;
 
-          if (encounter.length > 0) {
-            const planChars = await ctx.db
-              .select({
-                id: raidPlanCharacters.id,
-                defaultGroup: raidPlanCharacters.defaultGroup,
-                defaultPosition: raidPlanCharacters.defaultPosition,
-              })
-              .from(raidPlanCharacters)
-              .where(eq(raidPlanCharacters.raidPlanId, encounter[0]!.raidPlanId));
+          const planChars = await tx
+            .select({
+              id: raidPlanCharacters.id,
+              defaultGroup: raidPlanCharacters.defaultGroup,
+              defaultPosition: raidPlanCharacters.defaultPosition,
+            })
+            .from(raidPlanCharacters)
+            .where(eq(raidPlanCharacters.raidPlanId, encounter.raidPlanId));
 
-            if (planChars.length > 0) {
-              await ctx.db.insert(raidPlanEncounterAssignments).values(
-                planChars.map((c) => ({
-                  encounterId: input.encounterId,
-                  planCharacterId: c.id,
-                  groupNumber: c.defaultGroup,
-                  position: c.defaultPosition,
-                })),
-              );
-            }
+          if (planChars.length > 0) {
+            await tx.insert(raidPlanEncounterAssignments).values(
+              planChars.map((c) => ({
+                encounterId: input.encounterId,
+                planCharacterId: c.id,
+                groupNumber: c.defaultGroup,
+                position: c.defaultPosition,
+              })),
+            );
           }
-        }
+        });
       }
 
       if (planId) {
