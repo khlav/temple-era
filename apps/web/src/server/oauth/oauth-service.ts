@@ -184,6 +184,26 @@ async function usableConnection(connectionId: string, clientId?: string) {
   return connection;
 }
 
+/** Whether a code may be exchanged by this request, and for which connection. */
+async function judgeCode(
+  code: typeof oauthAuthorizationCodes.$inferSelect,
+  input: { clientId: string; redirectUri: string; codeVerifier: string; resource: string | null },
+): Promise<{ id: string; scopes: Scope[] } | TokenError> {
+  const fail = (error_description: string): TokenError => ({
+    error: "invalid_grant",
+    error_description,
+  });
+  if (code.redirectUri !== input.redirectUri) return fail("redirect_uri does not match");
+  if (!verifyPkceS256(input.codeVerifier, code.codeChallenge)) {
+    return fail("code_verifier does not match");
+  }
+  const stored = canonicalResource(code.resource);
+  const presented = canonicalResource(input.resource);
+  if (stored && presented && stored !== presented) return fail("resource does not match");
+  const connection = await usableConnection(code.connectionId, input.clientId);
+  return connection ?? fail("authorization is no longer valid");
+}
+
 export async function exchangeAuthorizationCode(input: {
   code: string;
   clientId: string;
@@ -192,6 +212,16 @@ export async function exchangeAuthorizationCode(input: {
   resource: string | null;
 }): Promise<TokenResponse | TokenError> {
   const codeHash = hashSecret(input.code);
+
+  // Everything that needs other reads is decided first. The transaction below holds a pooled
+  // connection, so it must not wait on another one (usableConnection reads through the pool).
+  const [row] = await db
+    .select()
+    .from(oauthAuthorizationCodes)
+    .where(eq(oauthAuthorizationCodes.codeHash, codeHash))
+    .limit(1);
+  const verdict = row ? await judgeCode(row, input) : null;
+
   // Spending the code and issuing its tokens commit together: if issuing fails the code is still
   // unspent, rather than burnt with nothing to show for it. A rejected exchange (wrong verifier,
   // redirect_uri, ...) returns normally, so the code stays spent.
@@ -206,25 +236,10 @@ export async function exchangeAuthorizationCode(input: {
           gt(oauthAuthorizationCodes.expiresAt, new Date()),
         ),
       )
-      .returning();
-    if (!spent) return null;
-
-    const fail = (error_description: string): TokenError => ({
-      error: "invalid_grant",
-      error_description,
-    });
-    if (spent.redirectUri !== input.redirectUri) return fail("redirect_uri does not match");
-    if (!verifyPkceS256(input.codeVerifier, spent.codeChallenge)) {
-      return fail("code_verifier does not match");
-    }
-    const stored = canonicalResource(spent.resource);
-    const presented = canonicalResource(input.resource);
-    if (stored && presented && stored !== presented) {
-      return fail("resource does not match");
-    }
-    const connection = await usableConnection(spent.connectionId, input.clientId);
-    if (!connection) return fail("authorization is no longer valid");
-    return issueTokens(connection.id, connection.scopes, tx);
+      .returning({ connectionId: oauthAuthorizationCodes.connectionId });
+    if (!spent || !verdict) return null;
+    if ("error" in verdict) return verdict;
+    return issueTokens(verdict.id, verdict.scopes, tx);
   });
 
   if (!outcome) {
@@ -255,6 +270,15 @@ export async function refreshAccessToken(input: {
   // in the same transaction that issues its replacement. If issuing fails, the old token is still
   // live, so the client's retry is a normal refresh and not mistaken for reuse.
   const refreshHash = hashSecret(input.refreshToken);
+
+  // Decided before the transaction, which must not wait on another pooled connection.
+  const [row] = await db
+    .select({ connectionId: oauthTokens.connectionId })
+    .from(oauthTokens)
+    .where(eq(oauthTokens.refreshTokenHash, refreshHash))
+    .limit(1);
+  const connection = row ? await usableConnection(row.connectionId, input.clientId) : null;
+
   const outcome = await db.transaction(async (tx) => {
     const [spent] = await tx
       .update(oauthTokens)
@@ -268,7 +292,6 @@ export async function refreshAccessToken(input: {
       )
       .returning({ connectionId: oauthTokens.connectionId });
     if (!spent) return null;
-    const connection = await usableConnection(spent.connectionId, input.clientId);
     if (!connection) {
       return {
         error: "invalid_grant",
