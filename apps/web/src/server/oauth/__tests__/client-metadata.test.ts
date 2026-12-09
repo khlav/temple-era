@@ -76,7 +76,20 @@ describe("validateMetadataDocument", () => {
     ["a confidential client", doc({ token_endpoint_auth_method: "client_secret_basic" })],
     ["an unsupported grant", doc({ grant_types: ["client_credentials"] })],
     ["no redirect URIs", doc({ redirect_uris: [] })],
+    ["no code response type", doc({ response_types: ["token"] })],
   ])("rejects %s", (_, body) => expect(validateMetadataDocument(ID, body).ok).toBe(false));
+
+  it("accepts a document that lists grant types beyond the ones Temple uses (as Claude's does)", () => {
+    const body = doc({
+      grant_types: [
+        "authorization_code",
+        "refresh_token",
+        "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      ],
+      response_types: ["code"],
+    });
+    expect(validateMetadataDocument(ID, body).ok).toBe(true);
+  });
 });
 
 describe("fetchClientMetadata", () => {

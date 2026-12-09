@@ -93,6 +93,21 @@ export function redirectUriMatches(requested: string, registered: readonly strin
   });
 }
 
+/**
+ * Whether a client's declared grant types include the one Temple needs. Others it lists (Claude's
+ * own metadata document names more) are ignored rather than refused: the token endpoint answers
+ * unsupported_grant_type to them anyway, so accepting the declaration grants nothing. Omitted means
+ * the RFC 7591 default, authorization_code.
+ */
+export function usesAuthorizationCode(client: { grant_types?: readonly string[] }): boolean {
+  return !client.grant_types || client.grant_types.includes("authorization_code");
+}
+
+/** The same for response types: `code` must be among them; omitted defaults to `code`. */
+export function usesCodeResponse(client: { response_types?: readonly string[] }): boolean {
+  return !client.response_types || client.response_types.includes("code");
+}
+
 /** RFC 7591 registration request: only the fields this server uses, all validated. */
 export const registrationRequestSchema = z.object({
   client_name: z.string().trim().min(1).max(255).optional(),
@@ -137,22 +152,22 @@ export function validateRegistration(
       },
     };
   }
-  const unsupportedGrant = req.grant_types?.find(
-    (g) => g !== "authorization_code" && g !== "refresh_token",
-  );
-  if (unsupportedGrant) {
+  if (!usesAuthorizationCode(req)) {
     return {
       ok: false,
       error: {
         error: "invalid_client_metadata",
-        error_description: `unsupported grant ${unsupportedGrant}`,
+        error_description: "grant_types must include authorization_code",
       },
     };
   }
-  if (req.response_types?.some((t) => t !== "code")) {
+  if (!usesCodeResponse(req)) {
     return {
       ok: false,
-      error: { error: "invalid_client_metadata", error_description: "only response_type code" },
+      error: {
+        error: "invalid_client_metadata",
+        error_description: "response_types must include code",
+      },
     };
   }
   return { ok: true, name: req.client_name ?? "MCP client", redirectUris: req.redirect_uris };

@@ -2,7 +2,11 @@ import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import { get as httpsGet } from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
 import { z } from "zod";
-import { isAllowedRedirectUri } from "~/server/oauth/oauth-core";
+import {
+  isAllowedRedirectUri,
+  usesAuthorizationCode,
+  usesCodeResponse,
+} from "~/server/oauth/oauth-core";
 
 /*
  * OAuth Client ID Metadata Documents (draft-ietf-oauth-client-id-metadata-document, the MCP
@@ -125,11 +129,11 @@ export function validateMetadataDocument(
   if (doc.token_endpoint_auth_method && doc.token_endpoint_auth_method !== "none") {
     return { ok: false, reason: "only public clients are supported" };
   }
-  if (doc.grant_types?.some((g) => g !== "authorization_code" && g !== "refresh_token")) {
-    return { ok: false, reason: "the document asks for an unsupported grant type" };
+  if (!usesAuthorizationCode(doc)) {
+    return { ok: false, reason: "the document's grant_types do not include authorization_code" };
   }
-  if (doc.response_types?.some((t) => t !== "code")) {
-    return { ok: false, reason: "only response_type code is supported" };
+  if (!usesCodeResponse(doc)) {
+    return { ok: false, reason: "the document's response_types do not include code" };
   }
   return {
     ok: true,

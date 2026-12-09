@@ -120,4 +120,17 @@ describe("dynamic client registration", () => {
     ).toMatchObject({ ok: false });
     expect(validateRegistration({})).toMatchObject({ ok: false });
   });
+
+  it("accepts a client that lists extra grant and response types alongside the ones Temple uses", () => {
+    expect(
+      validateRegistration({
+        redirect_uris: ["https://a.example/cb"],
+        grant_types: ["authorization_code", "refresh_token", "client_credentials"],
+        response_types: ["code", "token"],
+      }),
+    ).toMatchObject({ ok: true });
+    expect(
+      validateRegistration({ redirect_uris: ["https://a.example/cb"], response_types: ["token"] }),
+    ).toMatchObject({ ok: false });
+  });
 });
